@@ -10,19 +10,14 @@
 - `versionCode 1`, `versionName 0.1.0`, `applicationId com.jdene.tinyking`, `minSdk 24`, `targetSdk 35`
 - 앱 이름: **Tiny King** (한국어 기기에서는 `왕놀이`)
 
-## 지금 상태 — 0.1.0 (세팅)
-
-이 저장소는 `god-watch` 의 **껍데기와 3D 에셋만 옮겨 온** 상태입니다.
+## 지금 상태 — 0.2.0-mvp (1차 MVP 본체 완료)
 
 | 항목 | 내용 |
 | --- | --- |
-| 앱 껍데기 | god-watch 0.1.8 의 크래시 대응(전체화면·try/catch·`last_crash.txt` 화면 표시)을 그대로 가져왔습니다 |
-| 3D 에셋 | 종족 8종 + 마을·건물 7종, 총 15개 `.glb` (약 3.3MB) |
-| 현재 화면 | 마당에 성·집·상점·풍차·나무·다리·양과 8종족을 세워 두고, 드래그 회전·두 손가락 확대·탭으로 이름 보기. 에셋이 이 앱에서 정상 로드되는지 확인하는 자리 표시자입니다 |
-| CI | `.github/workflows/ci.yml` — push/PR 마다 Debug APK 빌드, 이슈에 `ai-code` 라벨 또는 `/ai` 코멘트로 AI Coder 실행 (아티팩트 보관 3일) |
-| 다음 | 통치 루프(1턴=1일, 분기 결산)·지표 5개·부서 4개·세율·포상·전쟁·동맹·교역·멸망 후 재시작 |
-
-확정된 1차 기획(종족 확률, 부서, 엔딩 없음, 멸망·재시작, 강국 핸디캡)은 `SPEC.md` 에 정리해 두었습니다.
+| 앱 껍데기 | god-watch 0.1.8 기반 전체화면·WebViewAssetLoader·양방향 생명주기 및 뒤로가기 처리 |
+| 3D 에셋 | 종족 8종 + 마을·건물 7종, 총 15개 `.glb` (추가 에셋 없이 100% 재사용) |
+| 현재 화면 | 종족 선택(일반 5종 + 유니크 3종 확률표 공개 및 무료 재도전), 왕 이름 입력, 3D 왕국 성+발전도(D1~10) 비례 마을 확장, 밤낮 조명 전환, 상단 HUD(5종 지표·일/주/분기·D/S/위협도), 일일 아침 안건 카드 및 4대 부서(재무·군사·외교·내정), 3개 이웃 AI 왕국 외교·전쟁, 위협 침공 예고 및 전투 리포트, 멸망(함락·반란·파산) 시 연대기 기록 및 무한 재시작 |
+| CI | `.github/workflows/ci.yml` — push/PR 마다 Web 문법 검사(`scripts/check_web.sh`) 및 Debug APK 빌드 |
 
 ## 만드는 방법 — 폰에 바로 설치 (Debug APK)
 
@@ -43,7 +38,7 @@
 
 ```
 app/src/main/java/com/jdene/tinyking/MainActivity.kt   전체 화면 WebView
-app/src/main/assets/www/index.html                     게임 본체 (단일 파일)
+app/src/main/assets/www/index.html                     게임 본체 (단일 파일 Three.js + UI)
 app/src/main/assets/www/models/*.glb                   3D 에셋 15종
 app/src/main/assets/www/vendor/                        three.min.js · GLTFLoader (불가침)
 scripts/ai_coder.py                                    이슈 → 코드 수정 (Gemini)
@@ -53,8 +48,3 @@ scripts/smoke_launch.sh                                에뮬레이터 실행 �
 docs/ci.yml, docs/launch-smoke.yml                     워크플로 원문
 SPEC.md                                                게임 규칙·개발 규칙
 ```
-
-## 참고
-
-- 이 저장소는 `jdene827/god-watch`(신 관전)에서 갈라져 나왔습니다. 신 관전은 보류 상태로 그대로 남아 있습니다.
-- god-watch 의 GitHub Secrets 는 저장소별이라 **복사되지 않습니다.** 위 시크릿을 이 저장소에 다시 등록해야 AI Coder 가 돕니다.

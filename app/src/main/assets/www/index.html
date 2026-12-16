@@ -5,113 +5,1324 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <title>왕놀이 (Tiny King)</title>
 <style>
+  * { box-sizing: border-box; user-select: none; -webkit-user-select: none; }
   html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
-    background: #0d1526; color: #f3ecdf;
+    background: #080d1a; color: #f2f5fb;
     font-family: -apple-system, BlinkMacSystemFont, "Noto Sans KR", sans-serif;
     -webkit-tap-highlight-color: transparent; }
   #scene { display: block; width: 100%; height: 100%; touch-action: none; }
-  #top { position: fixed; left: 0; right: 0; top: 0; padding: 14px 16px 10px;
-    text-align: center; pointer-events: none;
-    background: linear-gradient(180deg, rgba(8,13,26,0.82) 0%, rgba(8,13,26,0) 100%); }
-  #title { font-size: 17px; font-weight: 700; letter-spacing: 0.5px; }
-  #sub { margin-top: 3px; font-size: 11px; color: #b9c7de; }
-  #bottom { position: fixed; left: 0; right: 0; bottom: 0; padding: 12px 14px 18px;
-    font-size: 11px; line-height: 1.55; color: #cfdcf0;
-    background: linear-gradient(0deg, rgba(8,13,26,0.88) 0%, rgba(8,13,26,0) 100%); }
-  #info { position: fixed; left: 14px; right: 14px; bottom: 78px; padding: 12px 14px;
-    border-radius: 14px; background: rgba(16,24,42,0.94);
-    border: 1px solid rgba(120,150,200,0.35); font-size: 13px; display: none; }
-  #info b { color: #ffd98a; }
-  #info .hint { display: block; margin-top: 6px; font-size: 11px; color: #93a5c2; }
-  .warn { color: #ffb4a8; }
+
+  /* 상단 HUD */
+  #hud { position: fixed; left: 0; right: 0; top: 0; padding: 8px 10px 10px;
+    background: linear-gradient(180deg, rgba(7,11,22,0.92) 0%, rgba(7,11,22,0.7) 70%, rgba(7,11,22,0) 100%);
+    pointer-events: none; z-index: 10; }
+  .hud-row { display: flex; align-items: center; justify-content: space-between;
+    pointer-events: auto; font-size: 11px; margin-bottom: 4px; }
+  .hud-stats { display: flex; gap: 5px; flex-wrap: wrap; pointer-events: auto; }
+  .stat-chip { background: rgba(18,28,48,0.85); border: 1px solid rgba(130,165,220,0.25);
+    border-radius: 7px; padding: 3px 6px; font-size: 11px; display: flex; align-items: center; gap: 3px; }
+  .stat-chip b { color: #ffe08a; }
+  .stat-chip.neg b { color: #ff7e79; }
+  .badge { border-radius: 4px; padding: 1px 4px; font-size: 10px; font-weight: 700; }
+  .badge-underdog { background: #235836; color: #aef3c3; }
+  .badge-standard { background: #26446a; color: #cbe3ff; }
+  .badge-handicap { background: #6b431e; color: #ffd699; }
+  .badge-danger { background: #6b2020; color: #ffb4b4; }
+
+  /* 시간 조절 바 */
+  .time-ctrl { display: flex; gap: 4px; background: rgba(14,22,38,0.9); padding: 2px 4px; border-radius: 8px;
+    border: 1px solid rgba(130,165,220,0.2); }
+  .btn-speed { background: transparent; border: none; color: #9bb1d3; font-size: 10px;
+    padding: 2px 5px; border-radius: 4px; cursor: pointer; }
+  .btn-speed.active { background: #2c4a7c; color: #fff; font-weight: bold; }
+
+  /* 하단 바 */
+  #bottom-bar { position: fixed; left: 0; right: 0; bottom: 0; padding: 8px 10px 14px;
+    background: linear-gradient(0deg, rgba(7,11,22,0.95) 0%, rgba(7,11,22,0.8) 75%, rgba(7,11,22,0) 100%);
+    z-index: 10; pointer-events: auto; display: flex; flex-direction: column; gap: 6px; }
+  .action-row { display: flex; gap: 6px; justify-content: center; overflow-x: auto; }
+  .btn-act { background: #1b2844; border: 1px solid #3d5885; color: #f0f4ff; border-radius: 8px;
+    padding: 7px 10px; font-size: 12px; font-weight: 600; cursor: pointer; flex: 1;
+    white-space: nowrap; text-align: center; }
+  .btn-act:active { background: #2e4470; }
+  .btn-act.highlight { background: #885c18; border-color: #d19a3b; color: #fff5df; }
+  .btn-act.end-day { background: #1c5234; border-color: #3b9f66; color: #e9ffef; font-weight: 700; }
+  .btn-act:disabled { opacity: 0.4; pointer-events: none; }
+
+  /* 모달 & 시트 오버레이 */
+  .overlay { position: fixed; left: 0; top: 0; right: 0; bottom: 0; background: rgba(4,7,14,0.78);
+    z-index: 30; display: none; align-items: center; justify-content: center; padding: 14px; }
+  .sheet { background: #101a2e; border: 1px solid #36507a; border-radius: 14px; width: 100%;
+    max-width: 440px; max-height: 85vh; overflow-y: auto; padding: 14px; box-shadow: 0 10px 30px rgba(0,0,0,0.6); }
+  .sheet h2 { margin: 0 0 8px; font-size: 16px; color: #ffd678; display: flex; justify-content: space-between; align-items: center; }
+  .sheet h3 { margin: 10px 0 6px; font-size: 13px; color: #9bc0f5; }
+  .sheet p { font-size: 12px; line-height: 1.5; margin: 4px 0; color: #cddbf0; }
+  .sheet-close { background: none; border: none; color: #9bb1d3; font-size: 18px; cursor: pointer; padding: 0 4px; }
+  .card-grid { display: grid; grid-template-columns: 1fr; gap: 8px; margin-top: 8px; }
+  .item-card { background: #16233d; border: 1px solid #2a3d60; border-radius: 10px; padding: 10px; font-size: 12px; }
+  .item-card.selected { border-color: #e5ad35; background: #1f3052; }
+  .item-card b { color: #ffe699; }
+  .tag-b { color: #87e89e; font-size: 11px; }
+  .tag-f { color: #ff9d9d; font-size: 11px; }
+  .btn-group { display: flex; gap: 6px; margin-top: 8px; }
+  .btn-sub { background: #243555; border: 1px solid #446194; color: #eaf0ff; border-radius: 6px;
+    padding: 6px 10px; font-size: 11px; cursor: pointer; flex: 1; text-align: center; }
+  .btn-sub.primary { background: #96671a; border-color: #e5b045; color: #fff8e8; font-weight: bold; }
+  .btn-sub.danger { background: #7c2626; border-color: #bd4848; color: #ffe5e5; }
+  .btn-sub:active { filter: brightness(1.2); }
+
+  /* 토스트 알림 */
+  #toast { position: fixed; top: 70px; left: 50%; transform: translateX(-50%); background: rgba(18,28,48,0.95);
+    border: 1px solid #ffd276; color: #fff; padding: 6px 14px; border-radius: 20px; font-size: 12px;
+    z-index: 50; display: none; pointer-events: none; box-shadow: 0 4px 14px rgba(0,0,0,0.4); }
+  .warn-box { background: rgba(80,20,20,0.5); border: 1px solid #c94f4f; border-radius: 8px; padding: 8px; margin: 6px 0; }
 </style>
 </head>
 <body>
 <canvas id="scene"></canvas>
-<div id="top">
-  <div id="title">왕놀이 · Tiny King</div>
-  <div id="sub">1차 세팅 — 3D 에셋 로드 확인용 화면</div>
+
+<!-- 상단 HUD -->
+<div id="hud">
+  <div class="hud-row">
+    <div id="hud-date"><b>D+1일</b> (1분기 1주)</div>
+    <div style="display:flex; gap:6px; align-items:center;">
+      <span id="hud-scale" class="badge badge-underdog">S 0 언더독</span>
+      <span id="hud-dev" style="color:#a0cdff;">D 1</span>
+      <div class="time-ctrl">
+        <button class="btn-speed" id="sp-0">정지</button>
+        <button class="btn-speed active" id="sp-1">×1</button>
+        <button class="btn-speed" id="sp-2">×2</button>
+      </div>
+    </div>
+  </div>
+  <div class="hud-stats">
+    <div class="stat-chip" id="chip-gold">금고 <b id="v-gold">300</b></div>
+    <div class="stat-chip" id="chip-food">식량 <b id="v-food">200</b></div>
+    <div class="stat-chip" id="chip-mood">민심 <b id="v-mood">60</b></div>
+    <div class="stat-chip" id="chip-troop">병력 <b id="v-troop">120</b></div>
+    <div class="stat-chip" id="chip-fame">명성 <b id="v-fame">10</b></div>
+    <div class="stat-chip" id="chip-threat">위협 <b id="v-threat">0</b></div>
+  </div>
 </div>
-<div id="info"></div>
-<div id="bottom">
-  <div id="status">모델을 불러오는 중…</div>
-  <div>드래그로 돌리기 · 두 손가락으로 확대 · 모델을 눌러 이름 보기</div>
+
+<!-- 하단 액션 바 -->
+<div id="bottom-bar">
+  <div class="action-row">
+    <button class="btn-act" id="btn-open-agenda">아침 안건 <span id="agenda-badge"></span></button>
+    <button class="btn-act" id="btn-open-tax">세율: <span id="tax-name">보통</span></button>
+    <button class="btn-act" id="btn-open-dept">부서·인사</button>
+    <button class="btn-act" id="btn-open-diplo">외교·전쟁</button>
+  </div>
+  <div class="action-row">
+    <button class="btn-act" id="btn-open-acts">왕의 행동 (<span id="act-left">3</span>/3)</button>
+    <button class="btn-act end-day" id="btn-end-day">하루 마감 ❯</button>
+  </div>
+</div>
+
+<!-- 토스트 -->
+<div id="toast"></div>
+
+<!-- 모달: 종족 선택 & 시작 화면 -->
+<div class="overlay" id="modal-start" style="display:flex;">
+  <div class="sheet">
+    <h2>👑 왕놀이 (Tiny King)</h2>
+    <p>로우폴리 섬의 도시를 통치하십시오. 무한 통치이며 외부 침공이나 반란에 무너지면 새 종족으로 계승됩니다.</p>
+    <div style="margin:8px 0;">
+      <label style="font-size:12px; color:#a9c5ec;">국왕 존명 (최대 8자)</label>
+      <input id="input-king-name" type="text" maxlength="8" value="이름 없는 왕" style="width:100%; margin-top:4px; padding:7px 10px; background:#1c2944; border:1px solid #3c5580; color:#fff; border-radius:6px; font-size:13px;">
+    </div>
+    <h3>종족 선택</h3>
+    <div class="card-grid" id="race-picker"></div>
+    <div class="warn-box" style="font-size:11px;">
+      <b>🎲 확률표 공개:</b> 일반 5종 각 18%(총 90%), 유니크(정령 4% · 기계 4% · 용혈 2% = 10%)
+    </div>
+    <div class="btn-group">
+      <button class="btn-sub" id="btn-race-random">🎲 랜덤 추첨</button>
+      <button class="btn-sub primary" id="btn-game-start">등극하여 통치 시작</button>
+    </div>
+    <div class="btn-group" style="margin-top:4px;">
+      <button class="btn-sub" id="btn-open-chronicle">📜 지난 연대기 열람</button>
+    </div>
+  </div>
+</div>
+
+<!-- 모달: 아침 안건 -->
+<div class="overlay" id="modal-agenda">
+  <div class="sheet">
+    <h2>📜 아침 안건 보고 <button class="sheet-close" data-close="modal-agenda">×</button></h2>
+    <div id="agenda-list"></div>
+  </div>
+</div>
+
+<!-- 모달: 세율 설정 -->
+<div class="overlay" id="modal-tax">
+  <div class="sheet">
+    <h2>💰 세율 조정 <button class="sheet-close" data-close="modal-tax">×</button></h2>
+    <p>세율은 하루 1회 조정 가능하며 금고 수입과 민심 변화에 직접적인 영향을 줍니다.</p>
+    <div class="card-grid" id="tax-options"></div>
+  </div>
+</div>
+
+<!-- 모달: 부서 및 인사 -->
+<div class="overlay" id="modal-dept">
+  <div class="sheet">
+    <h2>🏛️ 4대 부서 현황 <button class="sheet-close" data-close="modal-dept">×</button></h2>
+    <p>부서장이 공석이면 산출량이 40% 감소합니다. 충성도가 낮으면 횡령, 배신, 쿠데타 위험이 있습니다.</p>
+    <div class="card-grid" id="dept-list"></div>
+  </div>
+</div>
+
+<!-- 모달: 외교 & 전쟁 -->
+<div class="overlay" id="modal-diplo">
+  <div class="sheet">
+    <h2>🌐 이웃 AI 왕국 외교 <button class="sheet-close" data-close="modal-diplo">×</button></h2>
+    <div class="card-grid" id="diplo-list"></div>
+  </div>
+</div>
+
+<!-- 모달: 왕의 행동 -->
+<div class="overlay" id="modal-acts">
+  <div class="sheet">
+    <h2>⚡ 왕의 칙령 (행동력: <span id="modal-act-left">3</span>) <button class="sheet-close" data-close="modal-acts">×</button></h2>
+    <div class="card-grid" id="act-list"></div>
+  </div>
+</div>
+
+<!-- 모달: 범용 이벤트/카드 (분기 결산, 침공 경보, 전투 결과, 멸망) -->
+<div class="overlay" id="modal-event">
+  <div class="sheet" id="event-sheet">
+    <h2 id="ev-title">공지</h2>
+    <div id="ev-body"></div>
+    <div class="btn-group" id="ev-buttons" style="margin-top:12px;"></div>
+  </div>
+</div>
+
+<!-- 모달: 연대기 -->
+<div class="overlay" id="modal-chronicle">
+  <div class="sheet">
+    <h2>📜 왕국 연대기 <button class="sheet-close" data-close="modal-chronicle">×</button></h2>
+    <div id="chronicle-list">기록된 연대기가 없습니다.</div>
+  </div>
 </div>
 
 <script src="./vendor/three.min.js"></script>
 <script src="./vendor/GLTFLoader.r160.js"></script>
 <script>
-/* 왕놀이 (Tiny King) — 1차 세팅용 화면.
-   god-watch 의 15개 .glb 에셋이 이 앱에서 제대로 열리는지만 확인하는 자리 표시자입니다.
-   게임 본체(통치 루프·부서·세율 등)는 SPEC.md 규칙에 따라 AI Coder 가 이 파일을 채웁니다.
-   계약: window.tinykingBack(), window.tinykingSave(), console.log('tinyking:ready') */
-
 (function () {
   'use strict';
 
-  function fatal(msg) {
-    console.log('tinyking:fatal ' + msg);
-    var box = document.getElementById('status');
-    box.className = 'warn';
-    box.textContent = '화면을 준비하지 못했습니다: ' + msg;
+  // 조사업무 필수 헬퍼: 받침 유무에 맞게 정확한 조사 반환
+  function J(word, type) {
+    if (!word) return '';
+    var str = String(word);
+    var code = str.charCodeAt(str.length - 1);
+    var hasBatchim = false;
+    if (code >= 0xac00 && code <= 0xd7a3) {
+      hasBatchim = (code - 0xac00) % 28 > 0;
+    }
+    if (type === '이/가') return str + (hasBatchim ? '이' : '가');
+    if (type === '을/를') return str + (hasBatchim ? '을' : '를');
+    if (type === '은/는') return str + (hasBatchim ? '은' : '는');
+    if (type === '과/와') return str + (hasBatchim ? '과' : '와');
+    if (type === '으로/로') {
+      if (!hasBatchim) return str + '로';
+      var jong = (code - 0xac00) % 28;
+      return str + (jong === 8 ? '로' : '으로');
+    }
+    return str;
   }
 
-  window.onerror = function (message) {
-    fatal(String(message));
-    return false;
+  function clamp(v, min, max) {
+    var n = Number.isFinite(v) ? v : min;
+    return Math.max(min, Math.min(max, n));
+  }
+
+  // 수치 밸런스표 (BAL)
+  var BAL = {
+    start: { gold: 300, food: 200, mood: 60, troop: 120, fame: 10, D: 1 },
+    tax: {
+      low:  { name: '낮음', goldMult: 8,  moodDelta: 2 },
+      mid:  { name: '보통', goldMult: 16, moodDelta: 0 },
+      high: { name: '높음', goldMult: 26, moodDelta: -3 },
+      harsh:{ name: '가혹', goldMult: 38, moodDelta: -7 }
+    },
+    races: [
+      { key: 'human', name: '인간', glb: 'human.glb', bDesc: '세수 +10%', fDesc: '민심 자연 회복 없음' },
+      { key: 'elf', name: '엘프', glb: 'elf.glb', bDesc: '민심 하락 -30%', fDesc: '징병량 -20%' },
+      { key: 'dwarf', name: '드워프', glb: 'dwarf.glb', bDesc: '유지비 -15%', fDesc: '교역 이익 -20%' },
+      { key: 'beastfolk', name: '수인', glb: 'beastfolk.glb', bDesc: '식량 생산 +20%', fDesc: '명성 상승 -30%' },
+      { key: 'orc', name: '오크', glb: 'orc.glb', bDesc: '병력 +25%', fDesc: '민심 상한 85' },
+      { key: 'spirit', name: '정령', glb: 'spirit.glb', unique: true, bDesc: '위협 상승 -25%·민심회복+2', fDesc: '금고 수입 -20%·징병 절반' },
+      { key: 'machine', name: '기계', glb: 'machine.glb', unique: true, bDesc: '유지비 완전 면제(0)', fDesc: '민심 -2/일·축제 효과 반감' },
+      { key: 'dragonkin', name: '용혈', glb: 'dragonkin.glb', unique: true, bDesc: '전투력 +40%·명성 +50%', fDesc: '식량 소비 +40%·동맹 확률 -30%p' }
+    ],
+    departments: [
+      { key: 'finance', name: '재무부', role: '세수 관리 및 금고 지출 방어' },
+      { key: 'military', name: '군사부', role: '병력 양성 및 침공 방어선 구축' },
+      { key: 'diplomacy', name: '외교부', role: '주변 왕국 관계 개선 및 동맹' },
+      { key: 'interior', name: '내정건축부', role: '식량 생산 진흥 및 도시 토목' }
+    ]
   };
 
-  var SAVE_KEY = 'tinyking.view.v1';
+  var SAVE_KEY = 'tinyking.save.v2';
+  var SAVE_TMP = 'tinyking.save.v2.tmp';
+  var SAVE_BAK = 'tinyking.save.v2.bak';
+  var CHRONICLE_KEY = 'tinyking.chronicle.v1';
 
-  // 종족(캐릭터)과 마을 오브젝트 — god-watch 에서 그대로 가져온 에셋입니다.
-  var RACES = [
-    { file: 'human.glb', name: '인간' },
-    { file: 'elf.glb', name: '엘프' },
-    { file: 'dwarf.glb', name: '드워프' },
-    { file: 'beastfolk.glb', name: '수인' },
-    { file: 'orc.glb', name: '오크' },
-    { file: 'spirit.glb', name: '정령' },
-    { file: 'machine.glb', name: '기계' },
-    { file: 'dragonkin.glb', name: '용혈' }
-  ];
+  // 게임 런타임 상태
+  var G = null;
+  var speedMode = 1; // 0: 정지, 1: 보통(8초), 2: 빠름(4초)
+  var speedTimer = 0;
+  var activeOverlays = [];
+  var retryUsed = false;
+  var lastDirty = true;
 
-  var PROPS = [
-    { file: 'castle.glb', name: '성', pos: [0, 0, -3.2], scale: 1.0 },
-    { file: 'windmill.glb', name: '풍차', pos: [-5.4, 0, -1.4], scale: 0.8 },
-    { file: 'shop.glb', name: '상점', pos: [5.2, 0, -1.6], scale: 0.75 },
-    { file: 'house.glb', name: '집', pos: [-3.6, 0, 2.6], scale: 0.7 },
-    { file: 'tree.glb', name: '나무', pos: [4.4, 0, 2.9], scale: 0.7 },
-    { file: 'bridge.glb', name: '다리', pos: [0, 0, 4.6], scale: 0.6 },
-    { file: 'sheep.glb', name: '양', pos: [2.2, 0, 1.4], scale: 0.6 }
-  ];
-
+  // Three.js 인스턴스
   var canvas = document.getElementById('scene');
-  var statusEl = document.getElementById('status');
-  var infoEl = document.getElementById('info');
-
   var renderer, scene, camera, loader;
+  var sunLight, hemiLight, fog;
   var yaw = 0, pitch = 0.42, dist = 11;
   var dragging = false, lastX = 0, lastY = 0, pinch = 0;
-  var loaded = 0, failed = 0;
-  var pickables = [];
-  var infoText = null;
+  var villageGroup, kingMesh = null;
+  var loadedModels = {};
+  var villageProps = [];
 
-  function loadView() {
-    try {
-      var raw = localStorage.getItem(SAVE_KEY);
-      if (!raw) return;
-      var saved = JSON.parse(raw);
-      if (typeof saved.yaw === 'number') yaw = saved.yaw;
-      if (typeof saved.pitch === 'number') pitch = saved.pitch;
-      if (typeof saved.dist === 'number') dist = saved.dist;
-    } catch (e) {
-      // 저장값이 깨졌으면 기본 시점으로 시작합니다.
+  function toast(msg) {
+    var el = document.getElementById('toast');
+    el.textContent = msg;
+    el.style.display = 'block';
+    clearTimeout(toast._timer);
+    toast._timer = setTimeout(function () {
+      el.style.display = 'none';
+    }, 2200);
+  }
+
+  function openOverlay(id) {
+    var el = document.getElementById(id);
+    if (el) {
+      el.style.display = 'flex';
+      if (activeOverlays.indexOf(id) === -1) activeOverlays.push(id);
     }
   }
 
-  function init() {
-    loadView();
+  function closeOverlay(id) {
+    var el = document.getElementById(id);
+    if (el) {
+      el.style.display = 'none';
+      var idx = activeOverlays.indexOf(id);
+      if (idx !== -1) activeOverlays.splice(idx, 1);
+    }
+  }
 
+  function closeAllOverlays() {
+    while (activeOverlays.length > 0) {
+      var id = activeOverlays.pop();
+      var el = document.getElementById(id);
+      if (el) el.style.display = 'none';
+    }
+  }
+
+  // 2단계 안전 저장
+  function saveGame() {
+    if (!G || G.isOver) return;
+    try {
+      var json = JSON.stringify(G);
+      localStorage.setItem(SAVE_TMP, json);
+      var old = localStorage.getItem(SAVE_KEY);
+      if (old) localStorage.setItem(SAVE_BAK, old);
+      localStorage.setItem(SAVE_KEY, json);
+      localStorage.removeItem(SAVE_TMP);
+    } catch (e) {
+      console.warn('저장 실패:', e);
+    }
+  }
+
+  function loadGame() {
+    var raw = localStorage.getItem(SAVE_KEY);
+    if (!raw) raw = localStorage.getItem(SAVE_BAK);
+    if (!raw) return null;
+    try {
+      var obj = JSON.parse(raw);
+      if (obj && obj.v === 2 && obj.metrics) return obj;
+    } catch (e) {
+      console.warn('불러오기 파싱 실패:', e);
+    }
+    return null;
+  }
+
+  function addChronicle(entry) {
+    try {
+      var raw = localStorage.getItem(CHRONICLE_KEY);
+      var arr = raw ? JSON.parse(raw) : [];
+      arr.unshift(entry);
+      if (arr.length > 20) arr.length = 20;
+      localStorage.setItem(CHRONICLE_KEY, JSON.stringify(arr));
+    } catch (e) {}
+  }
+
+  // 기본 왕국 초기 생성
+  function createNewGame(raceKey, kingName) {
+    var raceObj = null;
+    for (var i = 0; i < BAL.races.length; i++) {
+      if (BAL.races[i].key === raceKey) raceObj = BAL.races[i];
+    }
+    if (!raceObj) raceObj = BAL.races[0];
+
+    var seasonId = 'SN-' + Date.now().toString(36).toUpperCase();
+    var startTroop = BAL.start.troop;
+    if (raceKey === 'orc') startTroop = Math.round(startTroop * 1.25);
+
+    var g = {
+      v: 2,
+      season_id: seasonId,
+      race: raceObj.key,
+      raceName: raceObj.name,
+      king_name: kingName || '이름 없는 왕',
+      day: 1,
+      quarter: 1,
+      week: 1,
+      metrics: {
+        gold: BAL.start.gold,
+        food: BAL.start.food,
+        mood: BAL.start.mood,
+        troop: startTroop,
+        fame: BAL.start.fame
+      },
+      D: 1,
+      S: 0,
+      band: 0, // 0: 언더독, 1: 표준, 2: 경계, 3: 패권
+      threat: 0,
+      warPower: 0,
+      tax: 'mid',
+      actionLeft: 3,
+      bankruptDays: 0,
+      inAlert: false,
+      invader: null,
+      depts: [
+        { key: 'finance', name: '재무부', head: { name: '아르민', trait: '충직', skill: 3, loyalty: 70 } },
+        { key: 'military', name: '군사부', head: { name: '바란', trait: '야심', skill: 3, loyalty: 65 } },
+        { key: 'diplomacy', name: '외교부', head: { name: '세실', trait: '탐욕', skill: 2, loyalty: 60 } },
+        { key: 'interior', name: '내정건축부', head: null }
+      ],
+      neighbors: [
+        { id: 1, name: '카라반 상국', type: '교역', troop: 280, rel: 25 },
+        { id: 2, name: '철혈 공국', type: '호전', troop: 420, rel: -10 },
+        { id: 3, name: '에메랄드 숲', type: '중립', troop: 210, rel: 10 }
+      ],
+      pendingAgendas: [],
+      log: [],
+      isOver: false
+    };
+    generateDailyAgendas(g);
+    return g;
+  }
+
+  // 규모 점수 S 및 히스테리시스 3 밴드 계산
+  function updateScaleBand(g) {
+    var troopFactor = Math.min(g.metrics.troop / 1500, 1);
+    var goldFactor = Math.min(Math.max(g.metrics.gold, 0) / 5000, 1);
+    var fameFactor = Math.min(g.metrics.fame / 100, 1);
+    var timeFactor = Math.min(g.quarter / 12, 1);
+
+    var sRaw = Math.round(35 * troopFactor + 25 * goldFactor + 20 * fameFactor + 20 * timeFactor);
+    g.S = clamp(sRaw, 0, 100);
+
+    var b = g.band;
+    // 구간 정의: 0: [0, 30), 1: [30, 60), 2: [60, 80), 3: [80, 100]
+    // 히스테리시스 3: 상한+3이어야 상승, 하한-3이어야 하강
+    if (b === 0 && g.S >= 33) b = 1;
+    else if (b === 1) {
+      if (g.S >= 63) b = 2;
+      else if (g.S <= 27) b = 0;
+    } else if (b === 2) {
+      if (g.S >= 83) b = 3;
+      else if (g.S <= 57) b = 1;
+    } else if (b === 3) {
+      if (g.S <= 77) b = 2;
+    }
+    g.band = b;
+  }
+
+  function getBandDesc(b) {
+    if (b === 0) return { label: '언더독', cls: 'badge-underdog' };
+    if (b === 1) return { label: '표준', cls: 'badge-standard' };
+    if (b === 2) return { label: '경계', cls: 'badge-handicap' };
+    return { label: '패권(견제)', cls: 'badge-danger' };
+  }
+
+  // 일일 아침 안건 생성 (부서장 수 비례 1~3개)
+  function generateDailyAgendas(g) {
+    var heads = [];
+    for (var i = 0; i < g.depts.length; i++) {
+      if (g.depts[i].head) heads.push(g.depts[i]);
+    }
+    var count = Math.min(Math.max(heads.length, 1), 3);
+    var pool = [
+      {
+        id: 'tax_inspect',
+        dept: 'finance',
+        title: '상인 장부 실사 건의',
+        desc: '상인들의 밀무역 장부를 압수하여 과세하면 금고를 확충할 수 있으나 상인 민심이 동요합니다.',
+        yes: function (st) { st.metrics.gold += 35 * st.D; st.metrics.mood = clamp(st.metrics.mood - 4, 0, 100); },
+        yesText: '장부 압수 (금고 +' + (35 * g.D) + ', 민심 -4)',
+        noText: '묵인'
+      },
+      {
+        id: 'drill_bonus',
+        dept: 'military',
+        title: '정예 근위대 특별 훈련',
+        desc: '성내 경비대를 엄정히 단련하여 전술력을 보강합니다.',
+        yes: function (st) { st.metrics.gold -= 25; st.warPower = Math.min((st.warPower || 0) + 0.03, 0.3); },
+        yesText: '훈련비 지급 (금고 -25, 전투력 +3%p)',
+        noText: '비용 절감'
+      },
+      {
+        id: 'granary_clean',
+        dept: 'interior',
+        title: '영지 관개수로 정비',
+        desc: '수로를 준설하여 농가에 물을 대어 다음 수확량을 늘립니다.',
+        yes: function (st) { st.metrics.gold -= 20; st.metrics.food += 30 * st.D; },
+        yesText: '정비 착수 (금고 -20, 식량 +' + (30 * g.D) + ')',
+        noText: '연기'
+      },
+      {
+        id: 'envoy_meet',
+        dept: 'diplomacy',
+        title: '주변 사절단 환대',
+        desc: '이웃 국가 순방 사절에게 성대한 만찬을 대접하여 우호를 다집니다.',
+        yes: function (st) {
+          st.metrics.gold -= 30;
+          st.metrics.fame = clamp(st.metrics.fame + 3, 0, 100);
+          for (var k = 0; k < st.neighbors.length; k++) st.neighbors[k].rel = clamp(st.neighbors[k].rel + 6, -100, 100);
+        },
+        yesText: '연회 개최 (금고 -30, 명성 +3, 관계 +6)',
+        noText: '간소 접견'
+      }
+    ];
+
+    // 횡령 적발 이벤트 (충성도 40 이하인 부서장이 있을 때)
+    for (var h = 0; h < heads.length; h++) {
+      var d = heads[h];
+      if (d.head.loyalty <= 40 && Math.random() < 0.35) {
+        (function (deptKey, headName) {
+          pool.unshift({
+            id: 'embezzle_' + deptKey,
+            dept: deptKey,
+            title: '⚠️ ' + J(headName, '의') + ' 비자금 횡령 발각',
+            desc: J(deptKey === 'finance' ? '재무부' : '해당 부서', '에서') + ' 수상한 자금 유출이 확인되었습니다. 처벌하시겠습니까?',
+            yes: function (st) {
+              st.metrics.gold += 30;
+              var target = null;
+              for (var j = 0; j < st.depts.length; j++) if (st.depts[j].key === deptKey) target = st.depts[j];
+              if (target && target.head) target.head.loyalty = clamp(target.head.loyalty - 15, 0, 100);
+              st.metrics.fame = clamp(st.metrics.fame + 2, 0, 100);
+            },
+            yesText: '국고 환수 및 문책 (금고 +30, 충성 -15)',
+            noText: '불문에 부침'
+          });
+        })(d.key, d.head.name);
+      }
+    }
+
+    g.pendingAgendas = pool.slice(0, count);
+  }
+
+  // 일일 턴 정산 함수 (dailyTick)
+  function dailyTick(daysToRun) {
+    var count = daysToRun || 1;
+    for (var step = 0; step < count; step++) {
+      if (G.isOver) break;
+      executeOneDay();
+    }
+    lastDirty = true;
+    saveGame();
+    updateVillageView();
+  }
+
+  function executeOneDay() {
+    var g = G;
+    var D = g.D;
+    var race = g.race;
+    var isProtected = g.quarter <= 4; // 초기 4분기(112일) 보호
+
+    // 1. 세율에 따른 금고 수입 & 민심 변화
+    var taxConf = BAL.tax[g.tax] || BAL.tax.mid;
+    var finDept = null;
+    for (var i = 0; i < g.depts.length; i++) if (g.depts[i].key === 'finance') finDept = g.depts[i];
+    var finSkill = finDept && finDept.head ? (finDept.head.skill * 0.05) : -0.4;
+    var taxGold = Math.round(taxConf.goldMult * D * (1 + finSkill));
+    if (race === 'human') taxGold = Math.round(taxGold * 1.1);
+    if (race === 'spirit') taxGold = Math.round(taxGold * 0.8);
+    g.metrics.gold += taxGold;
+
+    var moodDelta = taxConf.moodDelta;
+    if (race === 'elf' && moodDelta < 0) moodDelta = Math.round(moodDelta * 0.7);
+    if (race === 'machine') moodDelta -= 2; // 기계 종족 민심 자연 하락
+    if (race === 'spirit') moodDelta += 2;
+    g.metrics.mood = clamp(g.metrics.mood + moodDelta, 0, race === 'orc' ? 85 : 100);
+
+    // 2. 유지비 (admin_upkeep = 2 * D * D)
+    var upkeep = 2 * D * D;
+    if (race === 'dwarf') upkeep = Math.round(upkeep * 0.85);
+    if (race === 'machine') upkeep = 0; // 기계 종족 면제
+    if (g.band === 2) upkeep = Math.round(upkeep * 1.10);
+    if (g.band === 3) upkeep = Math.round(upkeep * 1.25);
+    g.metrics.gold -= upkeep;
+
+    // 3. 식량 수급
+    var intDept = null;
+    for (var j = 0; j < g.depts.length; j++) if (g.depts[j].key === 'interior') intDept = g.depts[j];
+    var intSkill = intDept && intDept.head ? (intDept.head.skill * 0.06) : -0.4;
+    var foodProduced = Math.round((4 + 2 * D) * (1 + intSkill));
+    if (race === 'beastfolk') foodProduced = Math.round(foodProduced * 1.2);
+    g.metrics.food += foodProduced;
+
+    var foodConsumed = Math.round(1 + g.metrics.troop * 0.06);
+    if (race === 'dragonkin') foodConsumed = Math.round(foodConsumed * 1.4);
+    g.metrics.food -= foodConsumed;
+
+    // 식량 부족 페널티
+    if (g.metrics.food < 0) {
+      var shortage = Math.abs(g.metrics.food);
+      g.metrics.mood = clamp(g.metrics.mood - Math.round(shortage * 0.5), 0, 100);
+      g.metrics.food = 0;
+    }
+
+    // 4. 부서장 충성도 일일 감소 및 횡령/이탈 체크
+    for (var k = 0; k < g.depts.length; k++) {
+      var dept = g.depts[k];
+      if (dept.head) {
+        var lDec = 1;
+        if (dept.head.trait === '충직') lDec = 0;
+        if (dept.head.trait === '탐욕') lDec = 2;
+        if (g.metrics.mood <= 30) lDec += 1;
+        if (g.metrics.gold < 0) lDec += 3; // 체불 부서 마비
+        dept.head.loyalty = clamp(dept.head.loyalty - lDec, 0, 100);
+
+        // 배신 이탈: 충성도 0이면
+        if (dept.head.loyalty <= 0) {
+          toast(J(dept.head.name, '이/가') + ' 실망하여 관직을 버리고 떠났습니다.');
+          dept.head = null;
+          g.metrics.fame = clamp(g.metrics.fame - 5, 0, 100);
+        }
+      }
+    }
+
+    // 5. 파산 카운트
+    if (g.metrics.gold < 0) {
+      g.bankruptDays += 1;
+      if (!isProtected && (g.bankruptDays >= 7 || g.metrics.gold <= -200)) {
+        triggerGameOver('국고 파산', '7일 연속 재정 고갈 및 부채 누적으로 국정이 완전히 마비되었습니다.');
+        return;
+      }
+    } else {
+      g.bankruptDays = 0;
+    }
+
+    // 6. 민심 0 반란 체크
+    if (!isProtected && g.metrics.mood <= 0) {
+      // 군사부 부서장이 야심가이고 충성 낮으면 쿠데타
+      var milDept = null;
+      for (var m = 0; m < g.depts.length; m++) if (g.depts[m].key === 'military') milDept = g.depts[m];
+      var rebelPower = Math.round(g.metrics.troop * 0.9 + 50);
+      var defense = Math.round(g.metrics.troop * (1 + (g.warPower || 0)));
+      if (defense < rebelPower) {
+        triggerGameOver('성내 시민·군부 반란', '폭정에 신음하던 백성과 부서장이 성문을 부수고 옥좌를 뒤엎었습니다.');
+        return;
+      } else {
+        g.metrics.troop = clamp(g.metrics.troop - Math.round(rebelPower * 0.4), 0, 3000);
+        g.metrics.mood = 20;
+        toast('반란을 가까스로 진압했으나 군사의 피해가 컸습니다.');
+      }
+    }
+
+    // 7. 침공 카운트다운 진행 (경보 발령 상태)
+    if (g.inAlert && g.invader) {
+      g.inAlert.daysLeft -= 1;
+      if (g.inAlert.daysLeft <= 0) {
+        executeInvasionBattle(g.invader);
+        g.inAlert = false;
+        g.invader = null;
+        if (g.isOver) return;
+      }
+    }
+
+    // 8. 날짜 전진
+    g.day += 1;
+    g.week = Math.floor((g.day - 1) / 7) + 1;
+    var newQuarter = Math.floor((g.day - 1) / 28) + 1;
+
+    // 위협도 증가
+    var threatInc = 0.1 + (D * 0.05);
+    if (race === 'spirit') threatInc *= 0.75;
+    if (g.band === 2) threatInc += 0.04;
+    if (g.band === 3) threatInc += 0.08;
+    g.threat = clamp(g.threat + threatInc, 0, 100);
+
+    // 규모 및 밴드 갱신
+    updateScaleBand(g);
+
+    // 9. 외세 침공 예고 검사 (보호 기간 아닐 때)
+    if (!isProtected && !g.inAlert) {
+      var invChance = 0;
+      if (g.threat >= 60) invChance = (g.threat - 30) / 300;
+      else if (g.threat >= 30) invChance = (g.threat - 30) / 450;
+      if (Math.random() < invChance) {
+        triggerInvasionAlert();
+      }
+    }
+
+    // 10. 분기 결산 (28일 주기)
+    if (newQuarter !== g.quarter) {
+      g.quarter = newQuarter;
+      onQuarterEnd();
+    }
+
+    // 행동력 및 아침 안건 리셋
+    g.actionLeft = 3;
+    generateDailyAgendas(g);
+  }
+
+  // 침공 2~3일 전 국경 경보 발령
+  function triggerInvasionAlert() {
+    var g = G;
+    // 적 선정: 관계도 가장 낮거나 호전국
+    var target = g.neighbors[1]; // 철혈 공국 기본
+    var isCoalition = g.threat >= 60 && Math.random() < 0.5;
+    var invPower = Math.round((g.metrics.troop * 1.1 + 80) * (isCoalition ? 1.4 : 1.0));
+    g.inAlert = { daysLeft: 3, isCoalition: isCoalition, power: invPower };
+    g.invader = target;
+
+    showEventModal(
+      '🚨 국경 비상 경보!',
+      '<div class="warn-box"><b>' + (isCoalition ? '이웃 왕국 연합군' : J(target.name, '의') + ' 원정대') +
+      '</b>이 국경을 침범하여 수도로 진격 중입니다! (예상 병력: ' + invPower + '명)<br>' +
+      '수도 도달까지 <b>3일</b> 남았습니다. 방어 준비를 서두르십시오!</div>',
+      [
+        { text: '국경 방어 태세 돌입', action: function () { closeOverlay('modal-event'); } },
+        { text: '금고 100을 보내 회유 시도', action: function () {
+          if (g.metrics.gold >= 100) {
+            g.metrics.gold -= 100;
+            g.inAlert.power = Math.round(g.inAlert.power * 0.7);
+            toast('적 지휘관에게 뇌물을 주어 공세가 누그러졌습니다.');
+          } else {
+            toast('금고가 부족합니다.');
+          }
+          closeOverlay('modal-event');
+        } }
+      ]
+    );
+  }
+
+  // 침공 전투 결산
+  function executeInvasionBattle(invader) {
+    var g = G;
+    var myDefense = Math.round(g.metrics.troop * (1 + (g.warPower || 0)));
+    var enemyAttack = g.inAlert.power || 200;
+
+    // 동맹국 방어 지원 (+30%)
+    var allySupport = false;
+    for (var i = 0; i < g.neighbors.length; i++) {
+      if (g.neighbors[i].isAlly) { myDefense = Math.round(myDefense * 1.3); allySupport = true; break; }
+    }
+
+    var ratio = enemyAttack / Math.max(myDefense, 1);
+    var win = ratio <= 1.0;
+    var fallen = ratio > 1.5; // r > 1.5 면 수도 함락 = 멸망
+
+    var troopLoss = Math.round(g.metrics.troop * Math.min(ratio * 0.45, 0.9));
+    g.metrics.troop = clamp(g.metrics.troop - troopLoss, 0, 3000);
+    g.threat = clamp(g.threat - 20, 0, 100);
+
+    if (fallen) {
+      triggerGameOver('수도 함락', J(invader.name, '의') + ' 대군에 성벽이 무너지고 수도가 함락되었습니다.');
+      return;
+    }
+
+    var report = '<p><b>' + (win ? '🛡️ 방어 성공!' : '⚠️ 고전 끝에 적 격퇴') + '</b></p>' +
+      '<p>우리 수비력: ' + myDefense + (allySupport ? ' (동맹군 지원 +30%)' : '') + '<br>' +
+      '적 공격력: ' + enemyAttack + '<br>' +
+      '아군 손실: ' + troopLoss + '명</p>';
+
+    showEventModal('전투 결과 보고', report, [
+      { text: '확인', action: function () { closeOverlay('modal-event'); } }
+    ]);
+  }
+
+  // 분기 결산 (부서장 후보 3명 임명/교체)
+  function onQuarterEnd() {
+    var g = G;
+    // 위협도 기본 상승
+    g.threat = clamp(g.threat + 1.5 + (0.3 * g.D), 0, 100);
+
+    // 공석 부서 우선, 없으면 충성도 최저 부서 선택
+    var targetDept = g.depts[3]; // 기본 내정
+    var minL = 999;
+    for (var i = 0; i < g.depts.length; i++) {
+      if (!g.depts[i].head) { targetDept = g.depts[i]; break; }
+      if (g.depts[i].head.loyalty < minL) {
+        minL = g.depts[i].head.loyalty;
+        targetDept = g.depts[i];
+      }
+    }
+
+    var names = ['로렌스', '베아트리스', '카인', '헬레나', '발렌', '이사벨'];
+    var traits = ['탐욕', '충직', '야심'];
+    var candidates = [];
+    for (var c = 0; c < 3; c++) {
+      candidates.push({
+        name: names[Math.floor(Math.random() * names.length)] + ' ' + (c + 1) + '세',
+        trait: traits[Math.floor(Math.random() * traits.length)],
+        skill: Math.floor(Math.random() * 3) + 2,
+        loyalty: Math.floor(Math.random() * 25) + 65
+      });
+    }
+
+    var body = '<p><b>제' + g.quarter + '분기 정기 인사 결산</b></p>' +
+      '<p>대상 부서: <b style="color:#ffe08a;">' + targetDept.name + '</b><br>' +
+      '현재 부서장: ' + (targetDept.head ? (targetDept.head.name + ' (충성 ' + targetDept.head.loyalty + ')') : '공석(-40% 산출 저하)') + '</p>' +
+      '<div class="card-grid">';
+
+    for (var k = 0; k < candidates.length; k++) {
+      var cand = candidates[k];
+      body += '<div class="item-card">' +
+        '<b>' + cand.name + '</b> (성향: ' + cand.trait + ' · 능력 ' + cand.skill + '성 · 충성 ' + cand.loyalty + ')<br>' +
+        '<button class="btn-sub primary" style="margin-top:6px;" id="btn-cand-' + k + '">이 후보 임명</button>' +
+        '</div>';
+    }
+    body += '</div>';
+
+    showEventModal('🏛️ 분기 인사 사령', body, [
+      { text: '현재 체제 유지', action: function () { closeOverlay('modal-event'); } }
+    ]);
+
+    setTimeout(function () {
+      for (var idx = 0; idx < candidates.length; idx++) {
+        (function (cData) {
+          var b = document.getElementById('btn-cand-' + idx);
+          if (b) {
+            b.onclick = function () {
+              targetDept.head = cData;
+              toast(J(targetDept.name, '의') + ' 부서장으로 ' + J(cData.name, '을/를') + ' 임명했습니다.');
+              closeOverlay('modal-event');
+              lastDirty = true;
+            };
+          }
+        })(candidates[idx]);
+      }
+    }, 50);
+  }
+
+  // 멸망 처리 및 연대기 저장
+  function triggerGameOver(reasonTitle, reasonDesc) {
+    G.isOver = true;
+    var surviveDays = G.day;
+    var q = G.quarter;
+    var title = q + '분기를 버틴 자';
+    if (q >= 8) title = '철옹성을 쌓은 현왕';
+    if (q >= 16) title = '불멸에 다가선 군주';
+
+    var record = {
+      season_id: G.season_id,
+      king_name: G.king_name,
+      race: G.raceName,
+      days: surviveDays,
+      quarter: q,
+      fame: G.metrics.fame,
+      title: title,
+      reason: reasonTitle + ': ' + reasonDesc,
+      date: new Date().toLocaleDateString('ko-KR')
+    };
+    addChronicle(record);
+
+    var body = '<div class="warn-box"><b>' + reasonTitle + '</b><br>' + reasonDesc + '</div>' +
+      '<p>통치 기간: <b>D+' + surviveDays + '일 (' + q + '분기)</b><br>' +
+      '부여된 칭호: <b style="color:#ffe699;">' + title + '</b><br>' +
+      '최종 명성: ' + G.metrics.fame + '점</p>' +
+      '<p>왕국은 역사 속에 묻히며 새로운 종족으로 부흥을 꾀해야 합니다.</p>';
+
+    showEventModal('💀 왕국의 멸망', body, [
+      { text: '새 시대 열기 (새 종족 시작)', action: function () {
+        closeOverlay('modal-event');
+        localStorage.removeItem(SAVE_KEY);
+        localStorage.removeItem(SAVE_TMP);
+        G = null;
+        openOverlay('modal-start');
+      } }
+    ]);
+  }
+
+  function showEventModal(title, htmlBody, buttons) {
+    document.getElementById('ev-title').textContent = title;
+    document.getElementById('ev-body').innerHTML = htmlBody;
+    var btnBox = document.getElementById('ev-buttons');
+    btnBox.innerHTML = '';
+    for (var i = 0; i < buttons.length; i++) {
+      var b = buttons[i];
+      var btn = document.createElement('button');
+      btn.className = 'btn-sub primary';
+      btn.textContent = b.text;
+      btn.onclick = b.action;
+      btnBox.appendChild(btn);
+    }
+    openOverlay('modal-event');
+  }
+
+  // UI 렌더링 및 갱신
+  function renderHUD() {
+    if (!G) return;
+    document.getElementById('hud-date').innerHTML = '<b>D+' + G.day + '일</b> (' + G.quarter + '분기 ' + G.week + '주)';
+    document.getElementById('hud-dev').textContent = 'D ' + G.D;
+
+    var bInfo = getBandDesc(G.band);
+    var bEl = document.getElementById('hud-scale');
+    bEl.className = 'badge ' + bInfo.cls;
+    bEl.textContent = 'S ' + G.S + ' ' + bInfo.label;
+
+    document.getElementById('v-gold').textContent = G.metrics.gold;
+    document.getElementById('chip-gold').className = 'stat-chip' + (G.metrics.gold < 0 ? ' neg' : '');
+    document.getElementById('v-food').textContent = G.metrics.food;
+    document.getElementById('v-mood').textContent = G.metrics.mood;
+    document.getElementById('v-troop').textContent = G.metrics.troop;
+    document.getElementById('v-fame').textContent = G.metrics.fame;
+    document.getElementById('v-threat').textContent = Math.round(G.threat);
+
+    document.getElementById('tax-name').textContent = BAL.tax[G.tax] ? BAL.tax[G.tax].name : '보통';
+    document.getElementById('act-left').textContent = G.actionLeft;
+
+    var aCount = G.pendingAgendas ? G.pendingAgendas.length : 0;
+    var ab = document.getElementById('agenda-badge');
+    ab.textContent = aCount > 0 ? '(' + aCount + ')' : '';
+    ab.style.color = aCount > 0 ? '#ffd678' : '#8899b0';
+  }
+
+  function setupStartModal() {
+    var grid = document.getElementById('race-picker');
+    grid.innerHTML = '';
+    var selectedRace = 'human';
+
+    function buildCards() {
+      grid.innerHTML = '';
+      for (var i = 0; i < BAL.races.length; i++) {
+        var r = BAL.races[i];
+        var card = document.createElement('div');
+        card.className = 'item-card' + (r.key === selectedRace ? ' selected' : '');
+        card.innerHTML = '<b>' + r.name + (r.unique ? ' ⭐유니크' : '') + '</b><br>' +
+          '<span class="tag-b">+ ' + r.bDesc + '</span> · <span class="tag-f">- ' + r.fDesc + '</span>';
+        (function (key) {
+          card.onclick = function () {
+            selectedRace = key;
+            buildCards();
+          };
+        })(r.key);
+        grid.appendChild(card);
+      }
+    }
+    buildCards();
+
+    // 90% 일반(각 18%) / 10% 유니크(정령 4%, 기계 4%, 용혈 2%)
+    document.getElementById('btn-race-random').onclick = function () {
+      var roll = Math.random() * 100;
+      var chosen = 'human';
+      if (roll < 18) chosen = 'human';
+      else if (roll < 36) chosen = 'elf';
+      else if (roll < 54) chosen = 'dwarf';
+      else if (roll < 72) chosen = 'beastfolk';
+      else if (roll < 90) chosen = 'orc';
+      else if (roll < 94) chosen = 'spirit';
+      else if (roll < 98) chosen = 'machine';
+      else chosen = 'dragonkin';
+
+      selectedRace = chosen;
+      buildCards();
+
+      var rName = '';
+      for (var idx = 0; idx < BAL.races.length; idx++) if (BAL.races[idx].key === chosen) rName = BAL.races[idx].name;
+      if (!retryUsed) {
+        toast('🎲 추첨: ' + J(rName, '이/가') + ' 결정되었습니다! (무료 재추첨 기회 1회 남음)');
+        retryUsed = true;
+      } else {
+        toast('🎲 확정 추첨: ' + J(rName, '이/가') + ' 결정되었습니다!');
+        this.disabled = true;
+      }
+    };
+
+    document.getElementById('btn-game-start').onclick = function () {
+      var name = document.getElementById('input-king-name').value.trim() || '이름 없는 왕';
+      G = createNewGame(selectedRace, name);
+      closeOverlay('modal-start');
+      toast('👑 ' + J(G.king_name, '의') + ' 통치가 시작되었습니다.');
+      setupKingCharacter(G.race);
+      updateVillageView();
+      lastDirty = true;
+      saveGame();
+    };
+
+    document.getElementById('btn-open-chronicle').onclick = function () {
+      renderChronicleModal();
+      openOverlay('modal-chronicle');
+    };
+  }
+
+  function renderChronicleModal() {
+    var el = document.getElementById('chronicle-list');
+    try {
+      var raw = localStorage.getItem(CHRONICLE_KEY);
+      var list = raw ? JSON.parse(raw) : [];
+      if (!list.length) {
+        el.innerHTML = '<p style="color:#8ca2c4;">기록된 연대기가 없습니다.</p>';
+        return;
+      }
+      var h = '';
+      for (var i = 0; i < list.length; i++) {
+        var c = list[i];
+        h += '<div class="item-card" style="margin-bottom:6px;">' +
+          '<b>' + c.king_name + ' 국왕 (' + c.race + ')</b> · <span style="color:#ffd678;">' + c.title + '</span><br>' +
+          '<span style="font-size:11px; color:#a2b7d4;">' + c.season_id + ' | D+' + c.days + '일 (' + c.quarter + '분기) | ' + c.reason + '</span>' +
+          '</div>';
+      }
+      el.innerHTML = h;
+    } catch (e) {
+      el.innerHTML = '<p>연대기 조회 실패</p>';
+    }
+  }
+
+  function renderAgendaModal() {
+    var box = document.getElementById('agenda-list');
+    box.innerHTML = '';
+    if (!G.pendingAgendas || !G.pendingAgendas.length) {
+      box.innerHTML = '<p style="color:#8899b4;">오늘 처리할 아침 안건이 없습니다.</p>';
+      return;
+    }
+    for (var i = 0; i < G.pendingAgendas.length; i++) {
+      var a = G.pendingAgendas[i];
+      var div = document.createElement('div');
+      div.className = 'item-card';
+      div.innerHTML = '<b>' + a.title + '</b><p>' + a.desc + '</p>' +
+        '<div class="btn-group">' +
+        '<button class="btn-sub primary" id="btn-ag-yes-' + i + '">' + (a.yesText || '승인') + '</button>' +
+        '<button class="btn-sub" id="btn-ag-no-' + i + '">' + (a.noText || '반려 (충성-3)') + '</button>' +
+        '</div>';
+      box.appendChild(div);
+    }
+
+    for (var j = 0; j < G.pendingAgendas.length; j++) {
+      (function (idx) {
+        document.getElementById('btn-ag-yes-' + idx).onclick = function () {
+          var agenda = G.pendingAgendas.splice(idx, 1)[0];
+          if (agenda && agenda.yes) agenda.yes(G);
+          toast('안건을 승인했습니다.');
+          lastDirty = true;
+          renderAgendaModal();
+        };
+        document.getElementById('btn-ag-no-' + idx).onclick = function () {
+          var agenda = G.pendingAgendas.splice(idx, 1)[0];
+          // 거부 시 해당 부서장 충성도 -3
+          if (agenda) {
+            for (var d = 0; d < G.depts.length; d++) {
+              if (G.depts[d].key === agenda.dept && G.depts[d].head) {
+                G.depts[d].head.loyalty = clamp(G.depts[d].head.loyalty - 3, 0, 100);
+              }
+            }
+          }
+          toast('안건을 반려했습니다.');
+          lastDirty = true;
+          renderAgendaModal();
+        };
+      })(j);
+    }
+  }
+
+  function renderTaxModal() {
+    var grid = document.getElementById('tax-options');
+    grid.innerHTML = '';
+    var keys = ['low', 'mid', 'high', 'harsh'];
+    for (var i = 0; i < keys.length; i++) {
+      var k = keys[i];
+      var conf = BAL.tax[k];
+      var card = document.createElement('div');
+      card.className = 'item-card' + (G.tax === k ? ' selected' : '');
+      card.innerHTML = '<b>' + conf.name + '</b><br>' +
+        '세수 산출 기준: ×' + conf.goldMult + ' · 일일 민심 변화: ' + (conf.moodDelta >= 0 ? '+' : '') + conf.moodDelta;
+      (function (tKey) {
+        card.onclick = function () {
+          G.tax = tKey;
+          toast('세율을 [' + BAL.tax[tKey].name + '](으)로 설정했습니다.');
+          closeOverlay('modal-tax');
+          lastDirty = true;
+        };
+      })(k);
+      grid.appendChild(card);
+    }
+  }
+
+  function renderDeptModal() {
+    var list = document.getElementById('dept-list');
+    list.innerHTML = '';
+    for (var i = 0; i < G.depts.length; i++) {
+      var d = G.depts[i];
+      var card = document.createElement('div');
+      card.className = 'item-card';
+      var hInfo = d.head ?
+        '<b>' + d.head.name + '</b> (성향: ' + d.head.trait + ' · 능력 ' + d.head.skill + '성 · 충성 <b>' + d.head.loyalty + '</b>/100)' :
+        '<span class="warn-box" style="display:inline-block; padding:2px 6px;">공석 (산출 -40%)</span>';
+      card.innerHTML = '<h3>' + d.name + '</h3><p>' + d.role + '</p><div>' + hInfo + '</div>';
+      list.appendChild(card);
+    }
+  }
+
+  function renderDiploModal() {
+    var list = document.getElementById('diplo-list');
+    list.innerHTML = '';
+    for (var i = 0; i < G.neighbors.length; i++) {
+      var n = G.neighbors[i];
+      var card = document.createElement('div');
+      card.className = 'item-card';
+      card.innerHTML = '<b>' + n.name + '</b> (' + n.type + ') · 병력: ' + n.troop + ' · 관계도: <b>' + n.rel + '</b>' +
+        (n.isAlly ? ' <span style="color:#83f5a2;">[동맹국]</span>' : '') + '<br>' +
+        '<div class="btn-group">' +
+        '<button class="btn-sub" id="btn-trade-' + i + '">교역 (금30↔식량)</button>' +
+        '<button class="btn-sub" id="btn-ally-' + i + '">동맹 체결</button>' +
+        '<button class="btn-sub danger" id="btn-war-' + i + '">전쟁 선포</button>' +
+        '</div>';
+      list.appendChild(card);
+    }
+
+    for (var j = 0; j < G.neighbors.length; j++) {
+      (function (idx) {
+        var target = G.neighbors[idx];
+        document.getElementById('btn-trade-' + idx).onclick = function () {
+          if (G.actionLeft <= 0) { toast('행동력이 부족합니다.'); return; }
+          if (G.metrics.gold < 30) { toast('교역 밑천(금고 30)이 부족합니다.'); return; }
+          G.actionLeft -= 1;
+          G.metrics.gold -= 30;
+          var foodGain = target.type === '교역' ? 55 : (target.type === '호전' ? 30 : 42);
+          if (G.race === 'dwarf') foodGain = Math.round(foodGain * 0.8);
+          if (G.band === 0) foodGain = Math.round(foodGain * 1.1); // 언더독 10% 우대
+          G.metrics.food += foodGain;
+          target.rel = clamp(target.rel + 4, -100, 100);
+          G.metrics.fame = clamp(G.metrics.fame + 1, 0, 100);
+          toast(J(target.name, '과/와') + ' 교역하여 식량 ' + foodGain + ' 획득!');
+          lastDirty = true;
+        };
+        document.getElementById('btn-ally-' + idx).onclick = function () {
+          if (G.actionLeft <= 0) { toast('행동력이 부족합니다.'); return; }
+          if (target.isAlly) { toast('이미 동맹 관계입니다.'); return; }
+          if (target.rel < 30) { toast('관계도가 30 이상이어야 동맹을 제안할 수 있습니다.'); return; }
+          G.actionLeft -= 1;
+          var chance = 0.55;
+          if (G.band === 0) chance += 0.20; // 언더독 보너스 +20%p
+          if (G.race === 'dragonkin') chance -= 0.30;
+          if (Math.random() < chance) {
+            target.isAlly = true;
+            toast('🤝 ' + J(target.name, '과/와') + ' 군사동맹을 체결했습니다!');
+          } else {
+            target.rel = clamp(target.rel - 20, -100, 100);
+            toast('동맹 제안이 거절되어 관계가 악화되었습니다.');
+          }
+          lastDirty = true;
+          renderDiploModal();
+        };
+        document.getElementById('btn-war-' + idx).onclick = function () {
+          if (G.actionLeft <= 0) { toast('행동력이 부족합니다.'); return; }
+          G.actionLeft -= 1;
+          executeOffensiveWar(target);
+          lastDirty = true;
+        };
+      })(j);
+    }
+  }
+
+  // 능동 전쟁 선포 전투
+  function executeOffensiveWar(enemy) {
+    var myAtk = Math.round(G.metrics.troop * (1 + (G.warPower || 0)));
+    if (G.race === 'dragonkin') myAtk = Math.round(myAtk * 1.4);
+    var enemyDef = enemy.troop;
+
+    var ratio = myAtk / Math.max(enemyDef, 1);
+    var win = ratio >= 1.0;
+    var myLoss = Math.round(G.metrics.troop * clamp(0.25 / Math.max(ratio, 0.5), 0.1, 0.6));
+    G.metrics.troop = clamp(G.metrics.troop - myLoss, 0, 3000);
+    enemy.rel = -100;
+
+    var rHtml = '<p><b>' + (win ? '⚔️ 원정 대승!' : '패전 및 퇴각') + '</b></p>' +
+      '<p>아군 공격력: ' + myAtk + ' vs 적군 방어력: ' + enemyDef + '<br>' +
+      '아군 손실: ' + myLoss + '명</p>';
+
+    if (win) {
+      var lootGold = 60 * G.D;
+      var lootFood = 80 * G.D;
+      G.metrics.gold += lootGold;
+      G.metrics.food += lootFood;
+      G.metrics.fame = clamp(G.metrics.fame + 8, 0, 100);
+      rHtml += '<p style="color:#8bf3a0;">전리품: 금고 +' + lootGold + ', 식량 +' + lootFood + ', 명성 +8</p>';
+    }
+
+    showEventModal('원정 전투 결과 리포트', rHtml, [
+      { text: '확인', action: function () { closeOverlay('modal-event'); renderDiploModal(); } }
+    ]);
+  }
+
+  function renderActsModal() {
+    document.getElementById('modal-act-left').textContent = G.actionLeft;
+    var list = document.getElementById('act-list');
+    list.innerHTML = '';
+    var acts = [
+      {
+        title: '신병 징병',
+        desc: '금고 30을 들여 병력 20명을 모병합니다. (민심 -3)',
+        run: function () {
+          if (G.metrics.gold < 30) return toast('금고가 부족합니다.');
+          G.metrics.gold -= 30;
+          var troopAdd = 20;
+          if (G.race === 'elf') troopAdd = Math.round(troopAdd * 0.8);
+          if (G.race === 'spirit') troopAdd = Math.round(troopAdd * 0.5);
+          G.metrics.troop = clamp(G.metrics.troop + troopAdd, 0, 3000);
+          G.metrics.mood = clamp(G.metrics.mood - 3, 0, 100);
+          toast('병력 ' + troopAdd + '명을 모병했습니다.');
+        }
+      },
+      {
+        title: '정예 전술 훈련',
+        desc: '금고 15를 투자하여 전 군의 전투력을 2%p 영구 단련합니다. (최대 30%)',
+        run: function () {
+          if (G.metrics.gold < 15) return toast('금고가 부족합니다.');
+          G.metrics.gold -= 15;
+          G.warPower = Math.min((G.warPower || 0) + 0.02, 0.30);
+          toast('전투력이 ' + Math.round(G.warPower * 100) + '%로 상승했습니다.');
+        }
+      },
+      {
+        title: '성하 축제 개최',
+        desc: '금고 40을 베풀어 백성들의 환호를 얻습니다. (민심 +8, 명성 +2)',
+        run: function () {
+          if (G.metrics.gold < 40) return toast('금고가 부족합니다.');
+          G.metrics.gold -= 40;
+          var mUp = G.race === 'machine' ? 4 : 8;
+          G.metrics.mood = clamp(G.metrics.mood + mUp, 0, G.race === 'orc' ? 85 : 100);
+          G.metrics.fame = clamp(G.metrics.fame + 2, 0, 100);
+          toast('성하 축제가 성황리에 마무리되었습니다.');
+        }
+      },
+      {
+        title: '빈민 구휼 쌀 배급',
+        desc: '식량 30을 빈민에게 나누어 굶주림을 달랩니다. (민심 +12)',
+        run: function () {
+          if (G.metrics.food < 30) return toast('구휼할 식량이 부족합니다.');
+          G.metrics.food -= 30;
+          G.metrics.mood = clamp(G.metrics.mood + 12, 0, G.race === 'orc' ? 85 : 100);
+          toast('구휼미를 배급하여 민심이 진정되었습니다.');
+        }
+      },
+      {
+        title: '부서장 특별 하사금',
+        desc: '금고 25로 각 부서장의 사기를 진작시킵니다. (전 부서장 충성도 +20, 민심 +2)',
+        run: function () {
+          if (G.metrics.gold < 25) return toast('금고가 부족합니다.');
+          G.metrics.gold -= 25;
+          for (var i = 0; i < G.depts.length; i++) {
+            if (G.depts[i].head) G.depts[i].head.loyalty = clamp(G.depts[i].head.loyalty + 20, 0, 100);
+          }
+          G.metrics.mood = clamp(G.metrics.mood + 2, 0, 100);
+          toast('부서장들에게 은사금을 하사했습니다.');
+        }
+      },
+      {
+        title: '도시 발전 사업 (D ' + G.D + ' ➔ ' + Math.min(G.D + 1, 10) + ')',
+        desc: '금고 ' + (120 * G.D) + ' 소모. 도시 규모를 키워 영구 세수와 산출을 확대합니다. (명성 +3)',
+        run: function () {
+          if (G.D >= 10) return toast('이미 최고 발전도(D 10)에 도달했습니다.');
+          var cost = 120 * G.D;
+          if (G.metrics.gold < cost) return toast('발전 자금(금고 ' + cost + ')이 부족합니다.');
+          G.metrics.gold -= cost;
+          G.D += 1;
+          G.metrics.fame = clamp(G.metrics.fame + 3, 0, 100);
+          toast('도시가 D ' + G.D + ' 수준으로 확장되었습니다!');
+          updateVillageView();
+        }
+      }
+    ];
+
+    for (var k = 0; k < acts.length; k++) {
+      var item = acts[k];
+      var card = document.createElement('div');
+      card.className = 'item-card';
+      card.innerHTML = '<b>' + item.title + '</b><p>' + item.desc + '</p>' +
+        '<button class="btn-sub primary" id="btn-do-act-' + k + '"' + (G.actionLeft <= 0 ? ' disabled' : '') + '>결재 및 시행</button>';
+      list.appendChild(card);
+    }
+
+    for (var m = 0; m < acts.length; m++) {
+      (function (idx) {
+        document.getElementById('btn-do-act-' + idx).onclick = function () {
+          if (G.actionLeft <= 0) return toast('남은 행동력이 없습니다.');
+          G.actionLeft -= 1;
+          acts[idx].run();
+          lastDirty = true;
+          renderActsModal();
+        };
+      })(m);
+    }
+  }
+
+  // UI 이벤트 바인딩
+  function bindUI() {
+    document.getElementById('sp-0').onclick = function () { speedMode = 0; updateSpeedUI(); };
+    document.getElementById('sp-1').onclick = function () { speedMode = 1; updateSpeedUI(); };
+    document.getElementById('sp-2').onclick = function () { speedMode = 2; updateSpeedUI(); };
+
+    document.getElementById('btn-end-day').onclick = function () {
+      if (!G || G.isOver) return;
+      dailyTick(1);
+      toast('하루가 마감되고 새 아침이 밝았습니다.');
+    };
+
+    document.getElementById('btn-open-agenda').onclick = function () {
+      if (!G) return;
+      renderAgendaModal();
+      openOverlay('modal-agenda');
+    };
+    document.getElementById('btn-open-tax').onclick = function () {
+      if (!G) return;
+      renderTaxModal();
+      openOverlay('modal-tax');
+    };
+    document.getElementById('btn-open-dept').onclick = function () {
+      if (!G) return;
+      renderDeptModal();
+      openOverlay('modal-dept');
+    };
+    document.getElementById('btn-open-diplo').onclick = function () {
+      if (!G) return;
+      renderDiploModal();
+      openOverlay('modal-diplo');
+    };
+    document.getElementById('btn-open-acts').onclick = function () {
+      if (!G) return;
+      renderActsModal();
+      openOverlay('modal-acts');
+    };
+
+    var closes = document.querySelectorAll('.sheet-close');
+    for (var i = 0; i < closes.length; i++) {
+      closes[i].addEventListener('click', function () {
+        var target = this.getAttribute('data-close');
+        if (target) closeOverlay(target);
+      });
+    }
+  }
+
+  function updateSpeedUI() {
+    var ids = ['sp-0', 'sp-1', 'sp-2'];
+    for (var i = 0; i < ids.length; i++) {
+      var el = document.getElementById(ids[i]);
+      if (i === speedMode) el.className = 'btn-speed active';
+      else el.className = 'btn-speed';
+    }
+  }
+
+  // Three.js 3D 월드 구성
+  function init3D() {
     renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: true });
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     renderer.setSize(window.innerWidth, window.innerHeight, false);
@@ -119,28 +1330,29 @@
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
     scene = new THREE.Scene();
-    scene.background = new THREE.Color(0x9ecbe8);
-    scene.fog = new THREE.Fog(0x9ecbe8, 26, 46);
+    var skyDay = new THREE.Color(0x9ecbe8);
+    scene.background = skyDay;
+    fog = new THREE.Fog(skyDay, 24, 48);
+    scene.fog = fog;
 
     camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 120);
     placeCamera();
 
-    var hemi = new THREE.HemisphereLight(0xdfefff, 0x5a6a48, 1.05);
-    scene.add(hemi);
+    hemiLight = new THREE.HemisphereLight(0xdfefff, 0x5a6a48, 1.05);
+    scene.add(hemiLight);
 
-    var sun = new THREE.DirectionalLight(0xfff2d6, 1.25);
-    sun.position.set(9, 14, 7);
-    sun.castShadow = true;
-    sun.shadow.mapSize.set(1024, 1024);
-    sun.shadow.camera.left = -16;
-    sun.shadow.camera.right = 16;
-    sun.shadow.camera.top = 16;
-    sun.shadow.camera.bottom = -16;
-    scene.add(sun);
+    sunLight = new THREE.DirectionalLight(0xfff2d6, 1.25);
+    sunLight.position.set(9, 14, 7);
+    sunLight.castShadow = true;
+    sunLight.shadow.mapSize.set(1024, 1024);
+    sunLight.shadow.camera.left = -16;
+    sunLight.shadow.camera.right = 16;
+    sunLight.shadow.camera.top = 16;
+    sunLight.shadow.camera.bottom = -16;
+    scene.add(sunLight);
 
-    // 성이 서 있는 작은 왕국 마당
     var ground = new THREE.Mesh(
-      new THREE.CircleGeometry(15, 48),
+      new THREE.CircleGeometry(16, 48),
       new THREE.MeshLambertMaterial({ color: 0x7fb069 })
     );
     ground.rotation.x = -Math.PI / 2;
@@ -148,7 +1360,7 @@
     scene.add(ground);
 
     var yard = new THREE.Mesh(
-      new THREE.CircleGeometry(6.2, 40),
+      new THREE.CircleGeometry(6.6, 40),
       new THREE.MeshLambertMaterial({ color: 0xc8b892 })
     );
     yard.rotation.x = -Math.PI / 2;
@@ -156,12 +1368,12 @@
     yard.receiveShadow = true;
     scene.add(yard);
 
-    loader = new THREE.GLTFLoader();
-    addProps();
-    addRaces();
+    villageGroup = new THREE.Group();
+    scene.add(villageGroup);
 
+    loader = new THREE.GLTFLoader();
+    preloadAssets();
     bindInput();
-    animate();
   }
 
   function placeCamera() {
@@ -174,64 +1386,111 @@
     camera.lookAt(0, 1.1, 0);
   }
 
-  function addModel(file, name, x, z, scale, rotY) {
-    loader.load(
-      './models/' + file,
-      function (gltf) {
-        var root = gltf.scene;
-        root.traverse(function (node) {
-          if (node.isMesh) {
-            node.castShadow = true;
-            node.receiveShadow = true;
+  function preloadAssets() {
+    var files = [
+      'castle.glb', 'house.glb', 'shop.glb', 'windmill.glb',
+      'tree.glb', 'bridge.glb', 'sheep.glb',
+      'human.glb', 'elf.glb', 'dwarf.glb', 'beastfolk.glb',
+      'orc.glb', 'spirit.glb', 'machine.glb', 'dragonkin.glb'
+    ];
+    var loadedCount = 0;
+    for (var i = 0; i < files.length; i++) {
+      (function (file) {
+        loader.load('./models/' + file, function (gltf) {
+          gltf.scene.traverse(function (node) {
+            if (node.isMesh) {
+              node.castShadow = true;
+              node.receiveShadow = true;
+            }
+          });
+          loadedModels[file] = gltf.scene;
+          loadedCount += 1;
+          if (loadedCount === files.length) {
+            console.log('tinyking:ready models=' + loadedCount);
+            onAssetsReady();
           }
+        }, undefined, function () {
+          loadedCount += 1;
+          if (loadedCount === files.length) onAssetsReady();
         });
-        root.position.set(x, 0, z);
-        root.scale.setScalar(scale);
-        root.rotation.y = rotY || 0;
-        root.userData.displayName = name;
-        scene.add(root);
-        pickables.push(root);
-        loaded += 1;
-        reportStatus();
-      },
-      undefined,
-      function () {
-        failed += 1;
-        reportStatus();
-      }
-    );
-  }
-
-  function addProps() {
-    for (var i = 0; i < PROPS.length; i++) {
-      var p = PROPS[i];
-      addModel(p.file, p.name, p.pos[0], p.pos[2], p.scale, i * -0.35);
+      })(files[i]);
     }
   }
 
-  function addRaces() {
-    // 왕국 마당에 8종족을 부채꼴로 세웁니다.
-    for (var i = 0; i < RACES.length; i++) {
-      var angle = -0.9 + (i / (RACES.length - 1)) * 1.8;
-      var radius = 6.6;
-      var x = Math.sin(angle) * radius;
-      var z = Math.cos(angle) * radius;
-      addModel(RACES[i].file, RACES[i].name, x, z, 0.55, Math.PI + angle * -1);
-    }
-  }
-
-  function reportStatus() {
-    if (loaded + failed < RACES.length + PROPS.length) {
-      statusEl.textContent = '모델을 불러오는 중… (' + loaded + '/' + (RACES.length + PROPS.length) + ')';
-      return;
-    }
-    if (failed > 0) {
-      statusEl.className = 'warn';
-      statusEl.textContent = '에셋 ' + loaded + '개 로드 · ' + failed + '개 실패';
+  function onAssetsReady() {
+    var saved = loadGame();
+    if (saved) {
+      G = saved;
+      closeAllOverlays();
+      setupKingCharacter(G.race);
+      updateVillageView();
+      toast('👑 ' + J(G.king_name, '의') + ' 왕국 기록을 불러왔습니다.');
+      lastDirty = true;
     } else {
-      statusEl.textContent = '에셋 ' + loaded + '개 로드 완료 · 게임 본체는 다음 단계에서 채웁니다';
+      setupStartModal();
+      openOverlay('modal-start');
     }
-    console.log('tinyking:ready models=' + loaded);
+  }
+
+  function setupKingCharacter(raceKey) {
+    if (kingMesh) {
+      scene.remove(kingMesh);
+      kingMesh = null;
+    }
+    var file = raceKey + '.glb';
+    if (loadedModels[file]) {
+      kingMesh = loadedModels[file].clone();
+      kingMesh.position.set(0, 0, -1.2);
+      kingMesh.scale.setScalar(0.75);
+      kingMesh.rotation.y = 0;
+      scene.add(kingMesh);
+    }
+  }
+
+  // 도시 발전도 D(1~10)에 따라 마을 오브젝트 동적 구성
+  function updateVillageView() {
+    if (!villageGroup) return;
+    while (villageGroup.children.length > 0) {
+      villageGroup.remove(villageGroup.children[0]);
+    }
+    var d = G ? G.D : 1;
+
+    function place(file, x, z, s, ry) {
+      if (!loadedModels[file]) return;
+      var m = loadedModels[file].clone();
+      m.position.set(x, 0, z);
+      m.scale.setScalar(s);
+      m.rotation.y = ry || 0;
+      villageGroup.add(m);
+    }
+
+    // 기본 성채
+    place('castle.glb', 0, -3.4, 1.05, 0);
+
+    // D1 기본
+    place('house.glb', -3.2, 1.8, 0.65, 0.4);
+    place('tree.glb', 4.0, 2.5, 0.65, 0);
+    place('sheep.glb', 2.0, 1.2, 0.55, -0.6);
+
+    if (d >= 2) {
+      place('shop.glb', 3.8, -1.4, 0.7, -0.5);
+      place('tree.glb', -4.2, -1.0, 0.7, 0);
+    }
+    if (d >= 4) {
+      place('windmill.glb', -5.2, -1.8, 0.8, 0.2);
+      place('house.glb', -4.4, 2.6, 0.65, -0.2);
+      place('bridge.glb', 0, 4.4, 0.6, 0);
+    }
+    if (d >= 7) {
+      place('shop.glb', 4.8, 1.2, 0.75, 0.8);
+      place('house.glb', 2.8, -2.8, 0.7, -0.9);
+      place('tree.glb', -2.2, 3.8, 0.7, 0.5);
+    }
+    if (d >= 10) {
+      place('house.glb', 5.2, -2.6, 0.75, -1.2);
+      place('windmill.glb', 4.9, 3.4, 0.7, 0.9);
+      place('sheep.glb', -2.8, 0.8, 0.6, 0.4);
+    }
   }
 
   function bindInput() {
@@ -241,7 +1500,6 @@
       lastY = e.clientY;
       canvas.setPointerCapture(e.pointerId);
     });
-
     canvas.addEventListener('pointermove', function (e) {
       if (!dragging) return;
       yaw -= (e.clientX - lastX) * 0.008;
@@ -251,21 +1509,12 @@
       lastY = e.clientY;
       placeCamera();
     });
-
-    canvas.addEventListener('pointerup', function (e) {
-      if (dragging && Math.abs(e.clientX - lastX) < 4 && Math.abs(e.clientY - lastY) < 4) {
-        pick(e.clientX, e.clientY);
-      }
-      dragging = false;
-    });
-
-    canvas.addEventListener('pointercancel', function () {
-      dragging = false;
-    });
+    canvas.addEventListener('pointerup', function () { dragging = false; });
+    canvas.addEventListener('pointercancel', function () { dragging = false; });
 
     canvas.addEventListener('wheel', function (e) {
       e.preventDefault();
-      dist = Math.max(6, Math.min(22, dist + e.deltaY * 0.01));
+      dist = Math.max(5, Math.min(24, dist + e.deltaY * 0.01));
       placeCamera();
     }, { passive: false });
 
@@ -275,15 +1524,12 @@
       var dy = e.touches[0].clientY - e.touches[1].clientY;
       var d = Math.sqrt(dx * dx + dy * dy);
       if (pinch > 0) {
-        dist = Math.max(6, Math.min(22, dist + (pinch - d) * 0.02));
+        dist = Math.max(5, Math.min(24, dist + (pinch - d) * 0.02));
         placeCamera();
       }
       pinch = d;
     }, { passive: true });
-
-    canvas.addEventListener('touchend', function () {
-      pinch = 0;
-    });
+    canvas.addEventListener('touchend', function () { pinch = 0; });
 
     window.addEventListener('resize', function () {
       camera.aspect = window.innerWidth / window.innerHeight;
@@ -292,81 +1538,84 @@
     });
   }
 
-  function findName(object) {
-    var node = object;
-    while (node) {
-      if (node.userData && node.userData.displayName) return node.userData.displayName;
-      node = node.parent;
-    }
-    return '';
-  }
+  // 밤낮 조명 전환 및 메인 루프
+  var dayColor = new THREE.Color(0x9ecbe8);
+  var nightColor = new THREE.Color(0x0c1428);
+  var sunDayColor = new THREE.Color(0xfff2d6);
+  var sunNightColor = new THREE.Color(0x384a75);
+  var lastTimestamp = 0;
 
-  function pick(clientX, clientY) {
-    try {
-      var rect = canvas.getBoundingClientRect();
-      var ndc = new THREE.Vector2(
-        ((clientX - rect.left) / rect.width) * 2 - 1,
-        -((clientY - rect.top) / rect.height) * 2 + 1
-      );
-      var raycaster = new THREE.Raycaster();
-      raycaster.setFromCamera(ndc, camera);
-      var hits = raycaster.intersectObjects(pickables, true);
-      if (!hits.length) {
-        hideInfo();
-        return;
-      }
-      var name = findName(hits[0].object);
-      if (!name) {
-        hideInfo();
-        return;
-      }
-      showInfo(name);
-    } catch (e) {
-      // 집기 실패는 게임 진행에 영향이 없으므로 넘어갑니다.
-    }
-  }
-
-  function showInfo(name) {
-    infoText = name;
-    infoEl.innerHTML = '<b>' + name + '</b>' +
-      '<span class="hint">god-watch 에서 가져온 3D 에셋입니다. (화면을 누르면 닫힘)</span>';
-    infoEl.style.display = 'block';
-  }
-
-  function hideInfo() {
-    infoText = null;
-    infoEl.style.display = 'none';
-  }
-
-  function animate() {
+  function animate(timestamp) {
     requestAnimationFrame(animate);
-    if (!dragging) yaw += 0.0016;
+    var dt = (timestamp - lastTimestamp) * 0.001;
+    lastTimestamp = timestamp;
+    if (!dt || dt > 0.2) dt = 0.016;
+
+    if (!dragging) yaw += 0.001;
     placeCamera();
+
+    // 시간 속도 진행 (일시정지 제외, 모달 떠 있으면 자동 일시정지)
+    var hasBlockingOverlay = activeOverlays.length > 0;
+    if (G && !G.isOver && speedMode > 0 && !hasBlockingOverlay) {
+      var dayDuration = speedMode === 1 ? 8.0 : 4.0;
+      speedTimer += dt;
+      if (speedTimer >= dayDuration) {
+        speedTimer = 0;
+        dailyTick(1);
+      }
+      // 밤낮 조명 보간
+      var dayRatio = (speedTimer / dayDuration);
+      var sunFactor = Math.sin(dayRatio * Math.PI);
+      scene.background.lerpColors(nightColor, dayColor, Math.max(0.15, sunFactor));
+      fog.color.copy(scene.background);
+      sunLight.color.lerpColors(sunNightColor, sunDayColor, sunFactor);
+      sunLight.intensity = 0.2 + sunFactor * 1.1;
+      hemiLight.intensity = 0.3 + sunFactor * 0.8;
+    }
+
+    if (lastDirty) {
+      renderHUD();
+      lastDirty = false;
+    }
+
     renderer.render(scene, camera);
   }
 
-  // ---- WebView 계약 (MainActivity 가 부릅니다) ----
+  // WebView 인터페이스 계약
   window.tinykingBack = function () {
-    if (infoText) {
-      hideInfo();
+    if (activeOverlays.length > 0) {
+      var topId = activeOverlays[activeOverlays.length - 1];
+      // 시작 모달과 필수 이벤트 모달은 뒤로가기로 닫지 않음
+      if (topId === 'modal-start' || topId === 'modal-event') return true;
+      closeOverlay(topId);
       return true;
     }
     return false;
   };
 
   window.tinykingSave = function () {
-    try {
-      localStorage.setItem(SAVE_KEY, JSON.stringify({ yaw: yaw, pitch: pitch, dist: dist }));
-    } catch (e) {
-      // 저장 실패는 무시합니다(다음 실행에서 기본 시점).
+    saveGame();
+  };
+
+  // 디버깅 훅 (window.__tinyking)
+  window.__tinyking = {
+    version: '0.2.0-mvp',
+    state: function () { return JSON.parse(JSON.stringify(G)); },
+    tick: function (days) {
+      dailyTick(days || 1);
+      return JSON.parse(JSON.stringify(G));
+    },
+    save: function () { saveGame(); },
+    reset: function () {
+      localStorage.removeItem(SAVE_KEY);
+      localStorage.removeItem(SAVE_TMP);
+      location.reload();
     }
   };
 
-  try {
-    init();
-  } catch (e) {
-    fatal(e && e.message ? e.message : String(e));
-  }
+  init3D();
+  bindUI();
+  animate(0);
 })();
 </script>
 </body>
