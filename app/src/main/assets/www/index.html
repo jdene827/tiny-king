@@ -123,7 +123,7 @@
 <div id="toast"></div>
 
 <!-- 모달: 종족 선택 & 시작 화면 -->
-<div class="overlay" id="modal-start" style="display:flex;">
+<div class="overlay" id="modal-start">
   <div class="sheet">
     <h2>👑 왕놀이 (Tiny King)</h2>
     <p>로우폴리 섬의 도시를 통치하십시오. 무한 통치이며 외부 침공이나 반란에 무너지면 새 종족으로 계승됩니다.</p>
@@ -224,17 +224,31 @@
     if (type === '을/를') return str + (hasBatchim ? '을' : '를');
     if (type === '은/는') return str + (hasBatchim ? '은' : '는');
     if (type === '과/와') return str + (hasBatchim ? '과' : '와');
+    if (type === '의') return str + '의';
+    if (type === '에서') return str + '에서';
     if (type === '으로/로') {
       if (!hasBatchim) return str + '로';
       var jong = (code - 0xac00) % 28;
       return str + (jong === 8 ? '로' : '으로');
     }
+    console.warn('Unknown J type:', type);
     return str;
   }
 
   function clamp(v, min, max) {
     var n = Number.isFinite(v) ? v : min;
     return Math.max(min, Math.min(max, n));
+  }
+
+  function normalizeMetrics(g) {
+    if (!g || !g.metrics) return;
+    g.metrics.gold = clamp(Math.round(g.metrics.gold), -9999, 999999);
+    g.metrics.food = clamp(Math.round(g.metrics.food), 0, 9999);
+    g.metrics.mood = clamp(Math.round(g.metrics.mood), 0, g.race === 'orc' ? 85 : 100);
+    g.metrics.troop = clamp(Math.round(g.metrics.troop), 0, 3000);
+    g.metrics.fame = clamp(Math.round(g.metrics.fame), 0, 100);
+    g.threat = clamp(Number.isFinite(g.threat) ? g.threat : 0, 0, 100);
+    g.S = clamp(Math.round(Number.isFinite(g.S) ? g.S : 0), 0, 100);
   }
 
   // 수치 밸런스표 (BAL)
@@ -324,7 +338,7 @@
 
   // 2단계 안전 저장
   function saveGame() {
-    if (!G || G.isOver) return;
+    if (!G) return;
     try {
       var json = JSON.stringify(G);
       localStorage.setItem(SAVE_TMP, json);
@@ -337,15 +351,34 @@
     }
   }
 
-  function loadGame() {
-    var raw = localStorage.getItem(SAVE_KEY);
-    if (!raw) raw = localStorage.getItem(SAVE_BAK);
+  function tryParseSave(raw) {
     if (!raw) return null;
     try {
       var obj = JSON.parse(raw);
-      if (obj && obj.v === 2 && obj.metrics) return obj;
-    } catch (e) {
-      console.warn('불러오기 파싱 실패:', e);
+      if (obj && obj.v === 2 && obj.metrics && typeof obj.day === 'number') return obj;
+    } catch (e) {}
+    return null;
+  }
+
+  function loadGame() {
+    var raw = localStorage.getItem(SAVE_KEY);
+    var obj = tryParseSave(raw);
+    if (obj) return obj;
+    raw = localStorage.getItem(SAVE_BAK);
+    obj = tryParseSave(raw);
+    if (obj) {
+      toast('🛠 저장 손상 — 백업에서 복구했습니다');
+      console.warn('Restored save from SAVE_BAK');
+      localStorage.setItem(SAVE_KEY, JSON.stringify(obj));
+      return obj;
+    }
+    raw = localStorage.getItem(SAVE_TMP);
+    obj = tryParseSave(raw);
+    if (obj) {
+      toast('🛠 저장 손상 — 임시 파일에서 복구했습니다');
+      console.warn('Restored save from SAVE_TMP');
+      localStorage.setItem(SAVE_KEY, JSON.stringify(obj));
+      return obj;
     }
     return null;
   }
@@ -396,7 +429,7 @@
       tax: 'mid',
       actionLeft: 3,
       bankruptDays: 0,
-      inAlert: false,
+      inAlert: null,
       invader: null,
       depts: [
         { key: 'finance', name: '재무부', head: { name: '아르민', trait: '충직', skill: 3, loyalty: 70 } },
@@ -428,8 +461,6 @@
     g.S = clamp(sRaw, 0, 100);
 
     var b = g.band;
-    // 구간 정의: 0: [0, 30), 1: [30, 60), 2: [60, 80), 3: [80, 100]
-    // 히스테리시스 3: 상한+3이어야 상승, 하한-3이어야 하강
     if (b === 0 && g.S >= 33) b = 1;
     else if (b === 1) {
       if (g.S >= 63) b = 2;
@@ -500,7 +531,6 @@
       }
     ];
 
-    // 횡령 적발 이벤트 (충성도 40 이하인 부서장이 있을 때)
     for (var h = 0; h < heads.length; h++) {
       var d = heads[h];
       if (d.head.loyalty <= 40 && Math.random() < 0.35) {
@@ -543,7 +573,7 @@
     var g = G;
     var D = g.D;
     var race = g.race;
-    var isProtected = g.quarter <= 4; // 초기 4분기(112일) 보호
+    var isProtected = g.quarter <= 4;
 
     // 1. 세율에 따른 금고 수입 & 민심 변화
     var taxConf = BAL.tax[g.tax] || BAL.tax.mid;
@@ -557,14 +587,14 @@
 
     var moodDelta = taxConf.moodDelta;
     if (race === 'elf' && moodDelta < 0) moodDelta = Math.round(moodDelta * 0.7);
-    if (race === 'machine') moodDelta -= 2; // 기계 종족 민심 자연 하락
+    if (race === 'machine') moodDelta -= 2;
     if (race === 'spirit') moodDelta += 2;
     g.metrics.mood = clamp(g.metrics.mood + moodDelta, 0, race === 'orc' ? 85 : 100);
 
-    // 2. 유지비 (admin_upkeep = 2 * D * D)
-    var upkeep = 2 * D * D;
+    // 2. 유지비 (admin_upkeep = 0.5 * D * D)
+    var upkeep = Math.round(0.5 * D * D);
     if (race === 'dwarf') upkeep = Math.round(upkeep * 0.85);
-    if (race === 'machine') upkeep = 0; // 기계 종족 면제
+    if (race === 'machine') upkeep = 0;
     if (g.band === 2) upkeep = Math.round(upkeep * 1.10);
     if (g.band === 3) upkeep = Math.round(upkeep * 1.25);
     g.metrics.gold -= upkeep;
@@ -573,15 +603,14 @@
     var intDept = null;
     for (var j = 0; j < g.depts.length; j++) if (g.depts[j].key === 'interior') intDept = g.depts[j];
     var intSkill = intDept && intDept.head ? (intDept.head.skill * 0.06) : -0.4;
-    var foodProduced = Math.round((4 + 2 * D) * (1 + intSkill));
+    var foodProduced = Math.round((8 + 3 * D) * (1 + intSkill));
     if (race === 'beastfolk') foodProduced = Math.round(foodProduced * 1.2);
     g.metrics.food += foodProduced;
 
-    var foodConsumed = Math.round(1 + g.metrics.troop * 0.06);
+    var foodConsumed = Math.round(1 + g.metrics.troop * 0.04);
     if (race === 'dragonkin') foodConsumed = Math.round(foodConsumed * 1.4);
     g.metrics.food -= foodConsumed;
 
-    // 식량 부족 페널티
     if (g.metrics.food < 0) {
       var shortage = Math.abs(g.metrics.food);
       g.metrics.mood = clamp(g.metrics.mood - Math.round(shortage * 0.5), 0, 100);
@@ -596,10 +625,9 @@
         if (dept.head.trait === '충직') lDec = 0;
         if (dept.head.trait === '탐욕') lDec = 2;
         if (g.metrics.mood <= 30) lDec += 1;
-        if (g.metrics.gold < 0) lDec += 3; // 체불 부서 마비
+        if (g.metrics.gold < 0) lDec += 3;
         dept.head.loyalty = clamp(dept.head.loyalty - lDec, 0, 100);
 
-        // 배신 이탈: 충성도 0이면
         if (dept.head.loyalty <= 0) {
           toast(J(dept.head.name, '이/가') + ' 실망하여 관직을 버리고 떠났습니다.');
           dept.head = null;
@@ -621,7 +649,6 @@
 
     // 6. 민심 0 반란 체크
     if (!isProtected && g.metrics.mood <= 0) {
-      // 군사부 부서장이 야심가이고 충성 낮으면 쿠데타
       var milDept = null;
       for (var m = 0; m < g.depts.length; m++) if (g.depts[m].key === 'military') milDept = g.depts[m];
       var rebelPower = Math.round(g.metrics.troop * 0.9 + 50);
@@ -636,12 +663,12 @@
       }
     }
 
-    // 7. 침공 카운트다운 진행 (경보 발령 상태)
+    // 7. 침공 카운트다운 진행
     if (g.inAlert && g.invader) {
       g.inAlert.daysLeft -= 1;
       if (g.inAlert.daysLeft <= 0) {
         executeInvasionBattle(g.invader);
-        g.inAlert = false;
+        g.inAlert = null;
         g.invader = null;
         if (g.isOver) return;
       }
@@ -652,17 +679,14 @@
     g.week = Math.floor((g.day - 1) / 7) + 1;
     var newQuarter = Math.floor((g.day - 1) / 28) + 1;
 
-    // 위협도 증가
     var threatInc = 0.1 + (D * 0.05);
     if (race === 'spirit') threatInc *= 0.75;
     if (g.band === 2) threatInc += 0.04;
     if (g.band === 3) threatInc += 0.08;
     g.threat = clamp(g.threat + threatInc, 0, 100);
 
-    // 규모 및 밴드 갱신
     updateScaleBand(g);
 
-    // 9. 외세 침공 예고 검사 (보호 기간 아닐 때)
     if (!isProtected && !g.inAlert) {
       var invChance = 0;
       if (g.threat >= 60) invChance = (g.threat - 30) / 300;
@@ -672,22 +696,19 @@
       }
     }
 
-    // 10. 분기 결산 (28일 주기)
     if (newQuarter !== g.quarter) {
       g.quarter = newQuarter;
       onQuarterEnd();
     }
 
-    // 행동력 및 아침 안건 리셋
     g.actionLeft = 3;
     generateDailyAgendas(g);
+    normalizeMetrics(g);
   }
 
-  // 침공 2~3일 전 국경 경보 발령
   function triggerInvasionAlert() {
     var g = G;
-    // 적 선정: 관계도 가장 낮거나 호전국
-    var target = g.neighbors[1]; // 철혈 공국 기본
+    var target = g.neighbors[1];
     var isCoalition = g.threat >= 60 && Math.random() < 0.5;
     var invPower = Math.round((g.metrics.troop * 1.1 + 80) * (isCoalition ? 1.4 : 1.0));
     g.inAlert = { daysLeft: 3, isCoalition: isCoalition, power: invPower };
@@ -714,13 +735,11 @@
     );
   }
 
-  // 침공 전투 결산
   function executeInvasionBattle(invader) {
     var g = G;
     var myDefense = Math.round(g.metrics.troop * (1 + (g.warPower || 0)));
     var enemyAttack = g.inAlert.power || 200;
 
-    // 동맹국 방어 지원 (+30%)
     var allySupport = false;
     for (var i = 0; i < g.neighbors.length; i++) {
       if (g.neighbors[i].isAlly) { myDefense = Math.round(myDefense * 1.3); allySupport = true; break; }
@@ -728,7 +747,7 @@
 
     var ratio = enemyAttack / Math.max(myDefense, 1);
     var win = ratio <= 1.0;
-    var fallen = ratio > 1.5; // r > 1.5 면 수도 함락 = 멸망
+    var fallen = ratio > 1.5;
 
     var troopLoss = Math.round(g.metrics.troop * Math.min(ratio * 0.45, 0.9));
     g.metrics.troop = clamp(g.metrics.troop - troopLoss, 0, 3000);
@@ -749,14 +768,11 @@
     ]);
   }
 
-  // 분기 결산 (부서장 후보 3명 임명/교체)
   function onQuarterEnd() {
     var g = G;
-    // 위협도 기본 상승
     g.threat = clamp(g.threat + 1.5 + (0.3 * g.D), 0, 100);
 
-    // 공석 부서 우선, 없으면 충성도 최저 부서 선택
-    var targetDept = g.depts[3]; // 기본 내정
+    var targetDept = g.depts[3];
     var minL = 999;
     for (var i = 0; i < g.depts.length; i++) {
       if (!g.depts[i].head) { targetDept = g.depts[i]; break; }
@@ -813,7 +829,6 @@
     }, 50);
   }
 
-  // 멸망 처리 및 연대기 저장
   function triggerGameOver(reasonTitle, reasonDesc) {
     G.isOver = true;
     var surviveDays = G.day;
@@ -834,6 +849,7 @@
       date: new Date().toLocaleDateString('ko-KR')
     };
     addChronicle(record);
+    saveGame();
 
     var body = '<div class="warn-box"><b>' + reasonTitle + '</b><br>' + reasonDesc + '</div>' +
       '<p>통치 기간: <b>D+' + surviveDays + '일 (' + q + '분기)</b><br>' +
@@ -846,7 +862,11 @@
         closeOverlay('modal-event');
         localStorage.removeItem(SAVE_KEY);
         localStorage.removeItem(SAVE_TMP);
+        localStorage.removeItem(SAVE_BAK);
+        retryUsed = false;
+        document.getElementById('input-king-name').value = '이름 없는 왕';
         G = null;
+        setupStartModal();
         openOverlay('modal-start');
       } }
     ]);
@@ -868,7 +888,6 @@
     openOverlay('modal-event');
   }
 
-  // UI 렌더링 및 갱신
   function renderHUD() {
     if (!G) return;
     document.getElementById('hud-date').innerHTML = '<b>D+' + G.day + '일</b> (' + G.quarter + '분기 ' + G.week + '주)';
@@ -879,12 +898,12 @@
     bEl.className = 'badge ' + bInfo.cls;
     bEl.textContent = 'S ' + G.S + ' ' + bInfo.label;
 
-    document.getElementById('v-gold').textContent = G.metrics.gold;
+    document.getElementById('v-gold').textContent = Math.round(G.metrics.gold);
     document.getElementById('chip-gold').className = 'stat-chip' + (G.metrics.gold < 0 ? ' neg' : '');
-    document.getElementById('v-food').textContent = G.metrics.food;
-    document.getElementById('v-mood').textContent = G.metrics.mood;
-    document.getElementById('v-troop').textContent = G.metrics.troop;
-    document.getElementById('v-fame').textContent = G.metrics.fame;
+    document.getElementById('v-food').textContent = Math.round(G.metrics.food);
+    document.getElementById('v-mood').textContent = Math.round(G.metrics.mood);
+    document.getElementById('v-troop').textContent = Math.round(G.metrics.troop);
+    document.getElementById('v-fame').textContent = Math.round(G.metrics.fame);
     document.getElementById('v-threat').textContent = Math.round(G.threat);
 
     document.getElementById('tax-name').textContent = BAL.tax[G.tax] ? BAL.tax[G.tax].name : '보통';
@@ -900,6 +919,8 @@
     var grid = document.getElementById('race-picker');
     grid.innerHTML = '';
     var selectedRace = 'human';
+    var btnRandom = document.getElementById('btn-race-random');
+    if (btnRandom) btnRandom.disabled = false;
 
     function buildCards() {
       grid.innerHTML = '';
@@ -920,7 +941,6 @@
     }
     buildCards();
 
-    // 90% 일반(각 18%) / 10% 유니크(정령 4%, 기계 4%, 용혈 2%)
     document.getElementById('btn-race-random').onclick = function () {
       var roll = Math.random() * 100;
       var chosen = 'human';
@@ -1012,12 +1032,12 @@
           var agenda = G.pendingAgendas.splice(idx, 1)[0];
           if (agenda && agenda.yes) agenda.yes(G);
           toast('안건을 승인했습니다.');
+          normalizeMetrics(G);
           lastDirty = true;
           renderAgendaModal();
         };
         document.getElementById('btn-ag-no-' + idx).onclick = function () {
           var agenda = G.pendingAgendas.splice(idx, 1)[0];
-          // 거부 시 해당 부서장 충성도 -3
           if (agenda) {
             for (var d = 0; d < G.depts.length; d++) {
               if (G.depts[d].key === agenda.dept && G.depts[d].head) {
@@ -1047,7 +1067,7 @@
       (function (tKey) {
         card.onclick = function () {
           G.tax = tKey;
-          toast('세율을 [' + BAL.tax[tKey].name + '](으)로 설정했습니다.');
+          toast('세율을 [' + J(BAL.tax[tKey].name, '으로/로') + '] 설정했습니다.');
           closeOverlay('modal-tax');
           lastDirty = true;
         };
@@ -1070,7 +1090,6 @@
       list.appendChild(card);
     }
   }
-
   function renderDiploModal() {
     var list = document.getElementById('diplo-list');
     list.innerHTML = '';
@@ -1103,6 +1122,7 @@
           target.rel = clamp(target.rel + 4, -100, 100);
           G.metrics.fame = clamp(G.metrics.fame + 1, 0, 100);
           toast(J(target.name, '과/와') + ' 교역하여 식량 ' + foodGain + ' 획득!');
+          normalizeMetrics(G);
           lastDirty = true;
         };
         document.getElementById('btn-ally-' + idx).onclick = function () {
@@ -1120,6 +1140,7 @@
             target.rel = clamp(target.rel - 20, -100, 100);
             toast('동맹 제안이 거절되어 관계가 악화되었습니다.');
           }
+          normalizeMetrics(G);
           lastDirty = true;
           renderDiploModal();
         };
@@ -1127,6 +1148,7 @@
           if (G.actionLeft <= 0) { toast('행동력이 부족합니다.'); return; }
           G.actionLeft -= 1;
           executeOffensiveWar(target);
+          normalizeMetrics(G);
           lastDirty = true;
         };
       })(j);
@@ -1157,6 +1179,7 @@
       G.metrics.fame = clamp(G.metrics.fame + 8, 0, 100);
       rHtml += '<p style="color:#8bf3a0;">전리품: 금고 +' + lootGold + ', 식량 +' + lootFood + ', 명성 +8</p>';
     }
+    normalizeMetrics(G);
 
     showEventModal('원정 전투 결과 리포트', rHtml, [
       { text: '확인', action: function () { closeOverlay('modal-event'); renderDiploModal(); } }
@@ -1179,6 +1202,7 @@
           if (G.race === 'spirit') troopAdd = Math.round(troopAdd * 0.5);
           G.metrics.troop = clamp(G.metrics.troop + troopAdd, 0, 3000);
           G.metrics.mood = clamp(G.metrics.mood - 3, 0, 100);
+          normalizeMetrics(G);
           toast('병력 ' + troopAdd + '명을 모병했습니다.');
         }
       },
@@ -1189,6 +1213,7 @@
           if (G.metrics.gold < 15) return toast('금고가 부족합니다.');
           G.metrics.gold -= 15;
           G.warPower = Math.min((G.warPower || 0) + 0.02, 0.30);
+          normalizeMetrics(G);
           toast('전투력이 ' + Math.round(G.warPower * 100) + '%로 상승했습니다.');
         }
       },
@@ -1201,6 +1226,7 @@
           var mUp = G.race === 'machine' ? 4 : 8;
           G.metrics.mood = clamp(G.metrics.mood + mUp, 0, G.race === 'orc' ? 85 : 100);
           G.metrics.fame = clamp(G.metrics.fame + 2, 0, 100);
+          normalizeMetrics(G);
           toast('성하 축제가 성황리에 마무리되었습니다.');
         }
       },
@@ -1211,6 +1237,7 @@
           if (G.metrics.food < 30) return toast('구휼할 식량이 부족합니다.');
           G.metrics.food -= 30;
           G.metrics.mood = clamp(G.metrics.mood + 12, 0, G.race === 'orc' ? 85 : 100);
+          normalizeMetrics(G);
           toast('구휼미를 배급하여 민심이 진정되었습니다.');
         }
       },
@@ -1224,6 +1251,7 @@
             if (G.depts[i].head) G.depts[i].head.loyalty = clamp(G.depts[i].head.loyalty + 20, 0, 100);
           }
           G.metrics.mood = clamp(G.metrics.mood + 2, 0, 100);
+          normalizeMetrics(G);
           toast('부서장들에게 은사금을 하사했습니다.');
         }
       },
@@ -1237,6 +1265,7 @@
           G.metrics.gold -= cost;
           G.D += 1;
           G.metrics.fame = clamp(G.metrics.fame + 3, 0, 100);
+          normalizeMetrics(G);
           toast('도시가 D ' + G.D + ' 수준으로 확장되었습니다!');
           updateVillageView();
         }
@@ -1321,6 +1350,13 @@
     }
   }
 
+  function updateCameraFov() {
+    var aspect = window.innerWidth / window.innerHeight;
+    camera.aspect = aspect;
+    camera.fov = aspect < 0.75 ? 54 : 45;
+    camera.updateProjectionMatrix();
+  }
+
   // Three.js 3D 월드 구성
   function init3D() {
     renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: true });
@@ -1336,6 +1372,7 @@
     scene.fog = fog;
 
     camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 120);
+    updateCameraFov();
     placeCamera();
 
     hemiLight = new THREE.HemisphereLight(0xdfefff, 0x5a6a48, 1.05);
@@ -1383,7 +1420,7 @@
       Math.sin(pitch) * dist + 1.2,
       Math.cos(yaw) * cy
     );
-    camera.lookAt(0, 1.1, 0);
+    camera.lookAt(0, 0.8, -0.4);
   }
 
   function preloadAssets() {
@@ -1419,14 +1456,22 @@
 
   function onAssetsReady() {
     var saved = loadGame();
-    if (saved) {
+    if (saved && !saved.isOver) {
       G = saved;
       closeAllOverlays();
+      closeOverlay('modal-start');
       setupKingCharacter(G.race);
       updateVillageView();
       toast('👑 ' + J(G.king_name, '의') + ' 왕국 기록을 불러왔습니다.');
+      renderHUD();
       lastDirty = true;
     } else {
+      if (saved && saved.isOver) {
+        toast('💀 이전 왕국이 멸망했습니다. 새 시대를 시작합니다.');
+        localStorage.removeItem(SAVE_KEY);
+        localStorage.removeItem(SAVE_BAK);
+        localStorage.removeItem(SAVE_TMP);
+      }
       setupStartModal();
       openOverlay('modal-start');
     }
@@ -1465,31 +1510,31 @@
     }
 
     // 기본 성채
-    place('castle.glb', 0, -3.4, 1.05, 0);
+    place('castle.glb', 0, -3.0, 1.05, 0);
 
     // D1 기본
-    place('house.glb', -3.2, 1.8, 0.65, 0.4);
-    place('tree.glb', 4.0, 2.5, 0.65, 0);
-    place('sheep.glb', 2.0, 1.2, 0.55, -0.6);
+    place('house.glb', -2.8, 1.5, 0.65, 0.4);
+    place('tree.glb', 3.4, 2.2, 0.65, 0);
+    place('sheep.glb', 1.8, 1.0, 0.55, -0.6);
 
     if (d >= 2) {
-      place('shop.glb', 3.8, -1.4, 0.7, -0.5);
-      place('tree.glb', -4.2, -1.0, 0.7, 0);
+      place('shop.glb', 3.3, -1.2, 0.7, -0.5);
+      place('tree.glb', -3.6, -0.8, 0.7, 0);
     }
     if (d >= 4) {
-      place('windmill.glb', -5.2, -1.8, 0.8, 0.2);
-      place('house.glb', -4.4, 2.6, 0.65, -0.2);
-      place('bridge.glb', 0, 4.4, 0.6, 0);
+      place('windmill.glb', -4.0, -1.6, 0.8, 0.2);
+      place('house.glb', -3.8, 2.3, 0.65, -0.2);
+      place('bridge.glb', 0, 3.8, 0.6, 0);
     }
     if (d >= 7) {
-      place('shop.glb', 4.8, 1.2, 0.75, 0.8);
-      place('house.glb', 2.8, -2.8, 0.7, -0.9);
-      place('tree.glb', -2.2, 3.8, 0.7, 0.5);
+      place('shop.glb', 4.0, 1.0, 0.75, 0.8);
+      place('house.glb', 2.5, -2.4, 0.7, -0.9);
+      place('tree.glb', -1.9, 3.4, 0.7, 0.5);
     }
     if (d >= 10) {
-      place('house.glb', 5.2, -2.6, 0.75, -1.2);
-      place('windmill.glb', 4.9, 3.4, 0.7, 0.9);
-      place('sheep.glb', -2.8, 0.8, 0.6, 0.4);
+      place('house.glb', 4.2, -2.2, 0.75, -1.2);
+      place('windmill.glb', 3.9, 3.0, 0.7, 0.9);
+      place('sheep.glb', -2.5, 0.7, 0.6, 0.4);
     }
   }
 
@@ -1514,7 +1559,7 @@
 
     canvas.addEventListener('wheel', function (e) {
       e.preventDefault();
-      dist = Math.max(5, Math.min(24, dist + e.deltaY * 0.01));
+      dist = Math.max(7, Math.min(24, dist + e.deltaY * 0.01));
       placeCamera();
     }, { passive: false });
 
@@ -1524,7 +1569,7 @@
       var dy = e.touches[0].clientY - e.touches[1].clientY;
       var d = Math.sqrt(dx * dx + dy * dy);
       if (pinch > 0) {
-        dist = Math.max(5, Math.min(24, dist + (pinch - d) * 0.02));
+        dist = Math.max(7, Math.min(24, dist + (pinch - d) * 0.02));
         placeCamera();
       }
       pinch = d;
@@ -1532,8 +1577,7 @@
     canvas.addEventListener('touchend', function () { pinch = 0; });
 
     window.addEventListener('resize', function () {
-      camera.aspect = window.innerWidth / window.innerHeight;
-      camera.updateProjectionMatrix();
+      updateCameraFov();
       renderer.setSize(window.innerWidth, window.innerHeight, false);
     });
   }
@@ -1599,8 +1643,11 @@
 
   // 디버깅 훅 (window.__tinyking)
   window.__tinyking = {
-    version: '0.2.0-mvp',
-    state: function () { return JSON.parse(JSON.stringify(G)); },
+    version: '0.2.1',
+    state: function () {
+      if (G) normalizeMetrics(G);
+      return JSON.parse(JSON.stringify(G));
+    },
     tick: function (days) {
       dailyTick(days || 1);
       return JSON.parse(JSON.stringify(G));
@@ -1608,6 +1655,7 @@
     save: function () { saveGame(); },
     reset: function () {
       localStorage.removeItem(SAVE_KEY);
+      localStorage.removeItem(SAVE_BAK);
       localStorage.removeItem(SAVE_TMP);
       location.reload();
     }
