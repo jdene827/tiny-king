@@ -1,0 +1,20 @@
+# 빌드 산출물
+.gradle/
+build/
+app/build/
+local.properties
+*.iml
+.idea/
+captures/
+.externalNativeBuild/
+.cxx/
+
+# 서명 키 — 릴리스 키는 절대 커밋하지 않습니다.
+# (app/debug.keystore 는 일부러 커밋합니다. 폰에 덮어 설치하려면 같은 키여야 합니다.)
+keystore.properties
+*.jks
+!app/debug.keystore
+
+# OS
+.DS_Store
+Thumbs.db

@@ -1,0 +1,85 @@
+# ============================================================
+# 왕놀이(Tiny King) CI — Debug APK 빌드 + AI Coder(이슈/코멘트)
+#
+# 이 파일은 docs/ci.yml 에 있는 "원문"입니다. 실제로 도는 것은 .github/workflows/ci.yml 이고,
+# GitHub App 권한으로 워크플로 파일을 직접 푸시할 수 없을 때는 웹에서 아래처럼 한 번만 옮기면 됩니다.
+#
+#   1) https://github.com/jdene827/tiny-king/new/main → 파일 이름에
+#      .github/workflows/ci.yml 을 입력
+#   2) 이 파일의 아래 본문(name: 부터 끝까지)을 그대로 붙여넣고 Commit
+#      (원문: https://raw.githubusercontent.com/jdene827/tiny-king/main/docs/ci.yml)
+#   3) Settings → Actions → General → Workflow permissions 에서
+#      "Read and write permissions" + "Allow GitHub Actions to create and approve pull requests" 체크
+#   4) Settings → Secrets and variables → Actions 에 GEMINI_API_KEY 등록
+#      (god-watch 의 시크릿은 복사되지 않습니다 — 새 저장소에 다시 넣어야 합니다)
+# ============================================================
+name: CI (빌드 · AI Coder)
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+  issues:
+    types: [ opened, labeled ]
+  issue_comment:
+    types: [ created ]
+  workflow_dispatch:
+    inputs:
+      issue_number:
+        description: "AI Coder를 실행할 이슈 번호 (예: 1)"
+        required: false
+        default: ""
+      build_only:
+        description: "빌드만 실행 (AI Coder 건너뜀)"
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+  pull-requests: write
+  issues: write
+  actions: write
+
+concurrency:
+  group: ci-${{ github.event_name }}-${{ github.event.issue.number || inputs.issue_number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: 웹 스크립트 문법 검사
+        run: bash scripts/check_web.sh
+
+      - name: 실행 (scripts/ci.sh)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_MODELS: "gemini-4-hydrogen,gemini-3.8-flash,gemini-3.5-flash-lite"
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          NVIDIA_API_KEY: ${{ secrets.NVIDIA_API_KEY }}
+          AI_FALLBACK_BASE_URL: ${{ secrets.AI_FALLBACK_BASE_URL }}
+          AI_FALLBACK_API_KEY: ${{ secrets.AI_FALLBACK_API_KEY }}
+          AI_FALLBACK_MODELS: ${{ secrets.AI_FALLBACK_MODELS }}
+          DISPATCH_ISSUE: ${{ inputs.issue_number }}
+          DISPATCH_BUILD_ONLY: ${{ inputs.build_only }}
+        run: bash scripts/ci.sh
+
+      - name: Debug APK 업로드
+        if: always() && hashFiles('app/build/outputs/apk/debug/*.apk') != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: tiny-king-debug-apk
+          path: app/build/outputs/apk/debug/*.apk
+          retention-days: 3

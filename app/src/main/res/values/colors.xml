@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="bg_deep">#070B14</color>
+    <color name="bg_deep_2">#0C1322</color>
+    <color name="icon_bg">#0B1220</color>
+    <!-- 런처 아이콘 배경(하늘) -->
+    <color name="icon_sky">#2B8EC8</color>
+</resources>
