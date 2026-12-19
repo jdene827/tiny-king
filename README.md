@@ -7,23 +7,26 @@
 - 안드로이드 앱: 전체 화면 WebView 하나 (`MainActivity.kt`)
 - 게임 본체: `app/src/main/assets/www/index.html` — Three.js 단일 파일
 - 3D 에셋: `app/src/main/assets/www/models/*.glb` — `jdene827/god-watch` 에서 가져온 15종 그대로
-- `versionCode 1`, `versionName 0.1.0`, `applicationId com.jdene.tinyking`, `minSdk 24`, `targetSdk 35`
+- `versionCode 2`, `versionName 0.2.2`, `applicationId com.jdene.tinyking`, `minSdk 24`, `targetSdk 36`
 - 앱 이름: **Tiny King** (한국어 기기에서는 `왕놀이`)
 
-## 지금 상태 — 0.2.0-mvp (1차 MVP 본체 완료)
+## 지금 상태 — 0.2.2 (검토 필수 항목 수정)
 
 | 항목 | 내용 |
 | --- | --- |
 | 앱 껍데기 | god-watch 0.1.8 기반 전체화면·WebViewAssetLoader·양방향 생명주기 및 뒤로가기 처리 |
 | 3D 에셋 | 종족 8종 + 마을·건물 7종, 총 15개 `.glb` (추가 에셋 없이 100% 재사용) |
-| 현재 화면 | 종족 선택(일반 5종 + 유니크 3종 확률표 공개 및 무료 재도전), 왕 이름 입력, 3D 왕국 성+발전도(D1~10) 비례 마을 확장, 밤낮 조명 전환, 상단 HUD(5종 지표·일/주/분기·D/S/위협도), 일일 아침 안건 카드 및 4대 부서(재무·군사·외교·내정), 3개 이웃 AI 왕국 외교·전쟁, 위협 침공 예고 및 전투 리포트, 멸망(함락·반란·파산) 시 연대기 기록 및 무한 재시작 |
+| 현재 화면 | 종족 선택(일반 5종 직접 선택 + 유니크 3종은 잠금: 랜덤 추첨 시에만 정령 4%·기계 4%·용혈 2% = 10% 확률로 등장), 왕 이름 입력, 3D 왕국 성+발전도(D1~10) 비례 마을 확장, 밤낮 조명 전환, 상단 HUD(5종 지표·일/주/분기·D/S/위협도), 일일 아침 안건 카드 및 4대 부서(재무·군사·외교·내정), 3개 이웃 AI 왕국 외교·전쟁, 위협 침공 예고 및 전투 리포트, 멸망(함락·반란·파산) 시 연대기 기록 및 무한 재시작 |
+| 0.2.2 수정 | 버전 표기 통일(`versionCode 2`·`0.2.2`), `targetSdk 36`, 릴리스 서명 안전화(디버그 키 fallback 제거), `INTERNET` 권한 제거, 신규 보호 4분기(112일) 해제 즉사 방지(파산 카운트 미누적·종료 7일 전 예고·위협 상한 30·종료 완충·소요 사태), 침공 병력 공식 완화(발전도·성벽·동맹 반영), 유니크 종족 카드 잠금 |
 | CI | `.github/workflows/ci.yml` — push/PR 마다 Web 문법 검사(`scripts/check_web.sh`) 및 Debug APK 빌드 |
 
 ## 만드는 방법 — 폰에 바로 설치 (Debug APK)
 
 1. 저장소 **Actions** 탭 → 가장 최근 성공한 실행 → 아래 **Artifacts** 의 `tiny-king-debug-apk` 다운로드
 2. 압축을 풀면 `app-debug.apk` → 폰으로 옮겨 설치 (출처를 알 수 없는 앱 허용 필요)
-3. 기존 설치 위에 덮어 설치됩니다 (저장소에 고정 디버그 키 `app/debug.keystore` 포함)
+3. 기존 설치 위에 덮어 설치됩니다 (저장소에 고정 디버그 키 `app/debug.keystore` 포함 — 0.2.1과 같은 인증서)
+
+> **서명 규칙**: `debug` 빌드는 위 고정 디버그 키로 서명합니다. `release` 빌드는 `keystore.properties`(로컬 전용, 커밋 금지)가 있을 때만 그 키로 서명하고, 없으면 `app/debug.keystore` 로 조용히 대체하지 않고 서명 없이 생성됩니다.
 
 ## AI Coder (이슈로 코드 수정 시키기)
 

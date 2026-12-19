@@ -61,7 +61,9 @@
   .card-grid { display: grid; grid-template-columns: 1fr; gap: 8px; margin-top: 8px; }
   .item-card { background: #16233d; border: 1px solid #2a3d60; border-radius: 10px; padding: 10px; font-size: 12px; }
   .item-card.selected { border-color: #e5ad35; background: #1f3052; }
+  .item-card.locked { opacity: 0.78; border-style: dashed; border-color: #6b5a2a; background: #141d31; }
   .item-card b { color: #ffe699; }
+  .badge-locked { background: #5a4415; color: #ffe08a; white-space: normal; }
   .tag-b { color: #87e89e; font-size: 11px; }
   .tag-f { color: #ff9d9d; font-size: 11px; }
   .btn-group { display: flex; gap: 6px; margin-top: 8px; }
@@ -260,6 +262,9 @@
       high: { name: '높음', goldMult: 26, moodDelta: -3 },
       harsh:{ name: '가혹', goldMult: 38, moodDelta: -7 }
     },
+    // 신규 보호: 1~4분기(112일). 해제 직후 즉사하지 않도록 파산 카운트를 쌓지 않고,
+    // 위협도 상한을 두며, 종료 7일 전에 예고한다.
+    protection: { quarters: 4, days: 112, warnDays: 7, threatCap: 30, releaseMoodFloor: 20 },
     races: [
       { key: 'human', name: '인간', glb: 'human.glb', bDesc: '세수 +10%', fDesc: '민심 자연 회복 없음' },
       { key: 'elf', name: '엘프', glb: 'elf.glb', bDesc: '민심 하락 -30%', fDesc: '징병량 -20%' },
@@ -429,6 +434,7 @@
       tax: 'mid',
       actionLeft: 3,
       bankruptDays: 0,
+      protectionWarned: false,
       inAlert: null,
       invader: null,
       depts: [
@@ -573,7 +579,8 @@
     var g = G;
     var D = g.D;
     var race = g.race;
-    var isProtected = g.quarter <= 4;
+    var PROTECT = BAL.protection;
+    var isProtected = g.day <= PROTECT.days;
 
     // 1. 세율에 따른 금고 수입 & 민심 변화
     var taxConf = BAL.tax[g.tax] || BAL.tax.mid;
@@ -636,30 +643,41 @@
       }
     }
 
-    // 5. 파산 카운트
+    // 5. 파산 카운트 — 신규 보호 중에는 누적하지 않는다(해제 직후 즉사 방지)
     if (g.metrics.gold < 0) {
-      g.bankruptDays += 1;
-      if (!isProtected && (g.bankruptDays >= 7 || g.metrics.gold <= -200)) {
-        triggerGameOver('국고 파산', '7일 연속 재정 고갈 및 부채 누적으로 국정이 완전히 마비되었습니다.');
-        return;
+      if (isProtected) {
+        g.bankruptDays = 0;
+      } else {
+        g.bankruptDays += 1;
+        if (g.bankruptDays >= 7 || g.metrics.gold <= -200) {
+          triggerGameOver('국고 파산', '7일 연속 재정 고갈 및 부채 누적으로 국정이 완전히 마비되었습니다.');
+          return;
+        }
       }
     } else {
       g.bankruptDays = 0;
     }
 
-    // 6. 민심 0 반란 체크
-    if (!isProtected && g.metrics.mood <= 0) {
-      var milDept = null;
-      for (var m = 0; m < g.depts.length; m++) if (g.depts[m].key === 'military') milDept = g.depts[m];
-      var rebelPower = Math.round(g.metrics.troop * 0.9 + 50);
-      var defense = Math.round(g.metrics.troop * (1 + (g.warPower || 0)));
-      if (defense < rebelPower) {
-        triggerGameOver('성내 시민·군부 반란', '폭정에 신음하던 백성과 부서장이 성문을 부수고 옥좌를 뒤엎었습니다.');
-        return;
+    // 6. 민심 0 체크 — 보호 기간에는 멸망 대신 '소요 사태'로 제한 징벌(세율 악용 방지)
+    if (g.metrics.mood <= 0) {
+      if (isProtected) {
+        var riotGoldLost = Math.max(0, Math.round(g.metrics.gold * 0.25));
+        g.metrics.gold = clamp(g.metrics.gold - riotGoldLost, -9999, 999999);
+        var riotTroopLost = Math.round(g.metrics.troop * 0.15);
+        g.metrics.troop = clamp(g.metrics.troop - riotTroopLost, 0, 3000);
+        g.metrics.mood = 15;
+        toast('🔥 보호 기간 소요 사태 — 금고 ' + riotGoldLost + '·병력 ' + riotTroopLost + ' 손실, 민심 15 회복');
       } else {
-        g.metrics.troop = clamp(g.metrics.troop - Math.round(rebelPower * 0.4), 0, 3000);
-        g.metrics.mood = 20;
-        toast('반란을 가까스로 진압했으나 군사의 피해가 컸습니다.');
+        var rebelPower = Math.round(g.metrics.troop * 0.9 + 50);
+        var defense = calcDefensePower(g, false);
+        if (defense < rebelPower) {
+          triggerGameOver('성내 시민·군부 반란', '폭정에 신음하던 백성과 부서장이 성문을 부수고 옥좌를 뒤엎었습니다.');
+          return;
+        } else {
+          g.metrics.troop = clamp(g.metrics.troop - Math.round(rebelPower * 0.4), 0, 3000);
+          g.metrics.mood = 20;
+          toast('반란을 가까스로 진압했으나 군사의 피해가 컸습니다.');
+        }
       }
     }
 
@@ -683,7 +701,15 @@
     if (race === 'spirit') threatInc *= 0.75;
     if (g.band === 2) threatInc += 0.04;
     if (g.band === 3) threatInc += 0.08;
-    g.threat = clamp(g.threat + threatInc, 0, 100);
+    // 보호 기간에는 위협도를 상한(30)까지만 쌓는다 — 해제 직후 침공 폭주 방지
+    var threatCap = g.day <= PROTECT.days ? PROTECT.threatCap : 100;
+    g.threat = clamp(g.threat + threatInc, 0, threatCap);
+
+    // 보호 종료 7일 전 예고 (하루 한 번)
+    if (!g.protectionWarned && g.day >= PROTECT.days - PROTECT.warnDays + 1 && g.day <= PROTECT.days) {
+      g.protectionWarned = true;
+      toast('⚠️ 신규 보호가 7일 뒤(제' + (PROTECT.quarters + 1) + '분기 시작)에 끝납니다. 민심·금고·병력을 점검하세요.');
+    }
 
     updateScaleBand(g);
 
@@ -706,11 +732,36 @@
     normalizeMetrics(g);
   }
 
+  // 성벽·도시 발전도(D) 방어 보정: D1 0% → D10 +36%
+  function developmentDefenseMult(g) {
+    return 1 + 0.04 * Math.max(0, (g.D || 1) - 1);
+  }
+
+  // 수비력 = 병력 × (1 + 전술력) × 성벽 보정 × (동맹 시 1.3)
+  function calcDefensePower(g, withAlly) {
+    var defense = g.metrics.troop * (1 + (g.warPower || 0)) * developmentDefenseMult(g);
+    if (withAlly) {
+      for (var i = 0; i < g.neighbors.length; i++) {
+        if (g.neighbors[i].isAlly) { defense *= 1.3; break; }
+      }
+    }
+    return Math.round(defense);
+  }
+
+  // 침공 병력 = 기본 위협 + 적 왕국 규모 + 플레이어 국력(S) 비례.
+  // (기존 '내 병력 × 1.1 + 80'은 병력만으론 절대 방어 불가능해 완화)
+  function calcInvaderPower(g, invader, isCoalition) {
+    var base = 40 + g.metrics.troop * 0.5 + g.threat * 0.6 + g.D * 6 +
+      (invader && invader.troop ? invader.troop * 0.08 : 0);
+    base = Math.round(base * (1 + g.S * 0.003));
+    return Math.round(base * (isCoalition ? 1.35 : 1.0));
+  }
+
   function triggerInvasionAlert() {
     var g = G;
     var target = g.neighbors[1];
     var isCoalition = g.threat >= 60 && Math.random() < 0.5;
-    var invPower = Math.round((g.metrics.troop * 1.1 + 80) * (isCoalition ? 1.4 : 1.0));
+    var invPower = calcInvaderPower(g, target, isCoalition);
     g.inAlert = { daysLeft: 3, isCoalition: isCoalition, power: invPower };
     g.invader = target;
 
@@ -737,13 +788,13 @@
 
   function executeInvasionBattle(invader) {
     var g = G;
-    var myDefense = Math.round(g.metrics.troop * (1 + (g.warPower || 0)));
     var enemyAttack = g.inAlert.power || 200;
 
     var allySupport = false;
     for (var i = 0; i < g.neighbors.length; i++) {
-      if (g.neighbors[i].isAlly) { myDefense = Math.round(myDefense * 1.3); allySupport = true; break; }
+      if (g.neighbors[i].isAlly) { allySupport = true; break; }
     }
+    var myDefense = calcDefensePower(g, allySupport);
 
     var ratio = enemyAttack / Math.max(myDefense, 1);
     var win = ratio <= 1.0;
@@ -759,7 +810,8 @@
     }
 
     var report = '<p><b>' + (win ? '🛡️ 방어 성공!' : '⚠️ 고전 끝에 적 격퇴') + '</b></p>' +
-      '<p>우리 수비력: ' + myDefense + (allySupport ? ' (동맹군 지원 +30%)' : '') + '<br>' +
+      '<p>우리 수비력: ' + myDefense + (allySupport ? ' (동맹군 지원 +30%)' : '') +
+      (g.D > 1 ? ' (성벽 보정 +' + Math.round((developmentDefenseMult(g) - 1) * 100) + '%)' : '') + '<br>' +
       '적 공격력: ' + enemyAttack + '<br>' +
       '아군 손실: ' + troopLoss + '명</p>';
 
@@ -771,6 +823,25 @@
   function onQuarterEnd() {
     var g = G;
     g.threat = clamp(g.threat + 1.5 + (0.3 * g.D), 0, 100);
+
+    // 신규 보호(4분기) 종료 보정 — 해제 직후 즉사 방지
+    var protectEndHtml = '';
+    if (g.quarter === BAL.protection.quarters + 1) {
+      g.bankruptDays = 0;
+      var bufferNotes = ['파산 카운트 0으로 초기화'];
+      if (g.metrics.gold < 0) {
+        bufferNotes.push('국고 ' + Math.round(g.metrics.gold) + ' → 0으로 완충');
+        g.metrics.gold = 0;
+      }
+      if (g.metrics.mood < BAL.protection.releaseMoodFloor) {
+        bufferNotes.push('민심 ' + Math.round(g.metrics.mood) + ' → ' + BAL.protection.releaseMoodFloor + '으로 완충');
+        g.metrics.mood = BAL.protection.releaseMoodFloor;
+      }
+      protectEndHtml = '<div class="warn-box"><b>🛡 신규 보호 종료</b><br>' +
+        BAL.protection.quarters + '분기(' + BAL.protection.days + '일) 신규 보호가 끝났습니다. 이제 반란·파산·침공이 실제로 적용됩니다.<br>' +
+        '완충: ' + bufferNotes.join(' · ') + '</div>';
+      toast('🛡 신규 보호가 끝났습니다. 민심·금고·병력을 점검하세요.');
+    }
 
     var targetDept = g.depts[3];
     var minL = 999;
@@ -794,7 +865,7 @@
       });
     }
 
-    var body = '<p><b>제' + g.quarter + '분기 정기 인사 결산</b></p>' +
+    var body = protectEndHtml + '<p><b>제' + g.quarter + '분기 정기 인사 결산</b></p>' +
       '<p>대상 부서: <b style="color:#ffe08a;">' + targetDept.name + '</b><br>' +
       '현재 부서장: ' + (targetDept.head ? (targetDept.head.name + ' (충성 ' + targetDept.head.loyalty + ')') : '공석(-40% 산출 저하)') + '</p>' +
       '<div class="card-grid">';
@@ -927,15 +998,29 @@
       for (var i = 0; i < BAL.races.length; i++) {
         var r = BAL.races[i];
         var card = document.createElement('div');
-        card.className = 'item-card' + (r.key === selectedRace ? ' selected' : '');
-        card.innerHTML = '<b>' + r.name + (r.unique ? ' ⭐유니크' : '') + '</b><br>' +
-          '<span class="tag-b">+ ' + r.bDesc + '</span> · <span class="tag-f">- ' + r.fDesc + '</span>';
-        (function (key) {
-          card.onclick = function () {
-            selectedRace = key;
-            buildCards();
-          };
-        })(r.key);
+        var isSelected = r.key === selectedRace;
+        var isLocked = !!r.unique && !isSelected;
+        card.className = 'item-card' + (isSelected ? ' selected' : '') + (isLocked ? ' locked' : '');
+        card.innerHTML = '<b>' + r.name + (r.unique ? ' ⭐유니크' : '') + '</b>' +
+          (r.unique ? ' <span class="badge badge-locked">🔒 랜덤 추첨 시 10% 확률로 등장</span>' : '') +
+          '<br><span class="tag-b">+ ' + r.bDesc + '</span> · <span class="tag-f">- ' + r.fDesc + '</span>';
+        if (r.unique) {
+          // 유니크 종족(정령·기계·용혈)은 직접 선택 불가 — 랜덤 추첨에서만 확률표대로 등장합니다.
+          (function (race) {
+            card.setAttribute('data-locked', '1');
+            card.onclick = function () {
+              if (selectedRace === race.key) return;
+              toast('🔒 유니크 종족은 랜덤 추첨 시에만 등장합니다 (10%).');
+            };
+          })(r);
+        } else {
+          (function (key) {
+            card.onclick = function () {
+              selectedRace = key;
+              buildCards();
+            };
+          })(r.key);
+        }
         grid.appendChild(card);
       }
     }
@@ -1642,7 +1727,7 @@
 
   // 디버깅 훅 (window.__tinyking)
   window.__tinyking = {
-    version: '0.2.1',
+    version: '0.2.2',
     state: function () {
       if (G) normalizeMetrics(G);
       return JSON.parse(JSON.stringify(G));

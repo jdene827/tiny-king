@@ -1,8 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <!-- 로컬 assets 만 쓰지만, 나중에 CDN/분석을 붙일 수 있게 유지합니다. -->
-    <uses-permission android:name="android.permission.INTERNET" />
+    <!-- 게임 assets는 WebViewAssetLoader로 로컬에서 제공하며 외부 네트워크 요청이 없어 INTERNET 권한을 쓰지 않습니다. -->
 
     <application
         android:allowBackup="true"
