@@ -306,6 +306,41 @@
   var loadedModels = {};
   var villageProps = [];
 
+  // 0.2.3 살아있는 마을 — 주민·양·왕·구름·연기·나무·깃발
+  var VILLAGE_WAYPOINTS = [
+    { x: -2.6, z: -0.8, d: 1 },  // 성 앞 왼쪽
+    { x: 2.6, z: -0.8, d: 1 },   // 성 앞 오른쪽
+    { x: -1.5, z: 0.7, d: 1 },   // 안뜰 왼쪽
+    { x: 1.2, z: 0.5, d: 1 },    // 안뜰 오른쪽
+    { x: 0.3, z: 1.6, d: 1 },    // 안뜰 한가운데
+    { x: -1.1, z: 2.8, d: 1 },   // 앞 초원 왼쪽
+    { x: 2.2, z: 2.0, d: 1 },    // 나무 옆 초원
+    { x: -3.1, z: 0.2, d: 1 },   // 집 옆 길
+    { x: 3.0, z: 0.1, d: 1 },    // 오른쪽 길
+    { x: 0.0, z: 2.9, d: 1 },    // 다리 앞
+    { x: 2.0, z: -0.5, d: 2 },   // 상점 앞
+    { x: -2.2, z: 2.6, d: 4 },   // 아래쪽 집 앞
+    { x: 1.9, z: 3.2, d: 4 },    // 다리 오른쪽
+    { x: 2.6, z: 2.5, d: 7 },    // 상점·초원 사이
+    { x: -2.9, z: 3.2, d: 10 }   // 넓어진 초원 끝
+  ];
+  var VILLAGE_ROAM = { cx: 0, cz: 1.2, rx: 4.2, rz: 3.2 };
+  var SHEEP_ROAM = { minX: -3.0, maxX: 2.8, minZ: 0.4, maxZ: 3.9 };
+  var KING_HOME = { x: 0, z: -1.2, scale: 0.75 };
+  var villageBuiltKey = '';
+  var previewRace = 'human';
+  var ambientTime = 0;
+  var skyGroup = null;
+  var ambientShared = null;
+  var villagers = [];
+  var sheepList = [];
+  var swayTrees = [];
+  var smokeEmitters = [];
+  var pennants = [];
+  var villageObstacles = [];
+  var clouds = [];
+  var _tmpPos = { x: 0, z: 0 };
+
   function toast(msg) {
     var el = document.getElementById('toast');
     el.textContent = msg;
@@ -990,6 +1025,7 @@
     var grid = document.getElementById('race-picker');
     grid.innerHTML = '';
     var selectedRace = 'human';
+    previewRace = 'human';
     var btnRandom = document.getElementById('btn-race-random');
     if (btnRandom) btnRandom.disabled = false;
 
@@ -1017,7 +1053,12 @@
           (function (key) {
             card.onclick = function () {
               selectedRace = key;
+              previewRace = key;
               buildCards();
+              if (!G) {
+                setupKingCharacter(previewRace);
+                updateVillageView();
+              }
             };
           })(r.key);
         }
@@ -1039,7 +1080,12 @@
       else chosen = 'dragonkin';
 
       selectedRace = chosen;
+      previewRace = chosen;
       buildCards();
+      if (!G) {
+        setupKingCharacter(previewRace);
+        updateVillageView();
+      }
 
       var rName = '';
       for (var idx = 0; idx < BAL.races.length; idx++) if (BAL.races[idx].key === chosen) rName = BAL.races[idx].name;
@@ -1051,6 +1097,10 @@
         this.disabled = true;
       }
     };
+
+    // 시작 화면 뒤로도 살아있는 마을(미리보기 종족·D1)이 보이게 한다
+    setupKingCharacter(previewRace);
+    updateVillageView();
 
     document.getElementById('btn-game-start').onclick = function () {
       var name = document.getElementById('input-king-name').value.trim() || '이름 없는 왕';
@@ -1492,6 +1542,8 @@
     villageGroup = new THREE.Group();
     scene.add(villageGroup);
 
+    initAmbient();
+
     loader = new THREE.GLTFLoader();
     preloadAssets();
     bindInput();
@@ -1569,57 +1621,549 @@
     var file = raceKey + '.glb';
     if (loadedModels[file]) {
       kingMesh = loadedModels[file].clone();
-      kingMesh.position.set(0, 0, -1.2);
-      kingMesh.scale.setScalar(0.75);
+      kingMesh.rotation.order = 'YXZ';
+      kingMesh.position.set(KING_HOME.x, 0, KING_HOME.z);
+      kingMesh.scale.setScalar(KING_HOME.scale);
       kingMesh.rotation.y = 0;
       scene.add(kingMesh);
     }
   }
 
-  // 도시 발전도 D(1~10)에 따라 마을 오브젝트 동적 구성
+  // ===== 0.2.3 살아있는 마을: 구름·연기·나무·깃발·주민·양·왕 =====
+  function makePennantGeometry() {
+    var g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute([
+      0, 0.11, 0, 0, -0.11, 0, 0.36, 0, 0
+    ], 3));
+    g.setIndex([0, 1, 2]);
+    g.computeVertexNormals();
+    return g;
+  }
+
+  function initAmbient() {
+    if (!skyGroup) {
+      skyGroup = new THREE.Group();
+      skyGroup.name = 'ambient-sky';
+      scene.add(skyGroup);
+    }
+    if (!ambientShared) {
+      ambientShared = {
+        cloudGeo: new THREE.SphereGeometry(1, 8, 6),
+        cloudMat: new THREE.MeshLambertMaterial({ color: 0xfff7ea, emissive: 0x3a3830 }),
+        smokeGeo: new THREE.SphereGeometry(1, 7, 5),
+        smokeMatBase: { color: 0xe6e2da, emissive: 0x2b2a27, transparent: true, opacity: 0, depthWrite: false },
+        flagGeo: makePennantGeometry(),
+        poleGeo: new THREE.CylinderGeometry(0.014, 0.018, 0.42, 5),
+        poleMat: new THREE.MeshLambertMaterial({ color: 0x5a4632 }),
+        flagMat: new THREE.MeshLambertMaterial({ color: 0xd9503b, side: THREE.DoubleSide, emissive: 0x2a0d08 })
+      };
+    }
+    buildClouds();
+  }
+
+  function buildClouds() {
+    if (clouds.length > 0 || !skyGroup || !ambientShared) return;
+    var layout = [
+      { x: -3.5, y: 6.4, z: -8.8, s: 0.95, speed: 0.24 },
+      { x: 2.6, y: 7.8, z: -11.5, s: 1.3, speed: 0.30 },
+      { x: -8.0, y: 7.0, z: -10.0, s: 1.1, speed: 0.20 },
+      { x: 7.5, y: 8.4, z: -13.0, s: 1.45, speed: 0.34 },
+      { x: -13.0, y: 8.8, z: -14.5, s: 1.5, speed: 0.27 }
+    ];
+    var puffs = [
+      [0, 0, 0, 1.45, 0.82, 1.0],
+      [1.2, -0.12, 0.08, 1.05, 0.66, 0.85],
+      [-1.15, -0.16, -0.05, 0.95, 0.58, 0.8],
+      [0.4, 0.42, 0.02, 0.9, 0.7, 0.8]
+    ];
+    for (var i = 0; i < layout.length; i++) {
+      var c = layout[i];
+      var g = new THREE.Group();
+      for (var p = 0; p < puffs.length; p++) {
+        var pp = puffs[p];
+        var m = new THREE.Mesh(ambientShared.cloudGeo, ambientShared.cloudMat);
+        m.position.set(pp[0], pp[1], pp[2]);
+        m.scale.set(pp[3], pp[4], pp[5]);
+        g.add(m);
+      }
+      g.position.set(c.x, c.y, c.z);
+      g.scale.setScalar(c.s);
+      skyGroup.add(g);
+      clouds.push({ group: g, x: c.x, baseY: c.y, z: c.z, speed: c.speed, phase: i * 1.7 });
+    }
+  }
+
+  function currentVillageD() {
+    return (G && G.D) ? G.D : 1;
+  }
+
+  function currentVillageRace() {
+    return (G && G.race) ? G.race : previewRace;
+  }
+
+  function pushOutObstacles(o) {
+    for (var i = 0; i < villageObstacles.length; i++) {
+      var ob = villageObstacles[i];
+      var dx = o.x - ob.x, dz = o.z - ob.z;
+      var rr = ob.r + 0.22;
+      var d2 = dx * dx + dz * dz;
+      if (d2 < rr * rr) {
+        var d = Math.sqrt(d2);
+        if (d < 0.0001) { dx = 0.01 * (i + 1); dz = 0.01; d = Math.sqrt(dx * dx + dz * dz); }
+        o.x = ob.x + dx / d * rr;
+        o.z = ob.z + dz / d * rr;
+      }
+    }
+  }
+
+  function clampToRoam(o) {
+    var dx = o.x - VILLAGE_ROAM.cx, dz = o.z - VILLAGE_ROAM.cz;
+    var u = dx / VILLAGE_ROAM.rx, v = dz / VILLAGE_ROAM.rz;
+    var q = u * u + v * v;
+    if (q > 1) {
+      var s = 1 / Math.sqrt(q);
+      o.x = VILLAGE_ROAM.cx + dx * s;
+      o.z = VILLAGE_ROAM.cz + dz * s;
+    }
+  }
+
+  function clampSheep(o) {
+    if (o.x < SHEEP_ROAM.minX) o.x = SHEEP_ROAM.minX;
+    if (o.x > SHEEP_ROAM.maxX) o.x = SHEEP_ROAM.maxX;
+    if (o.z < SHEEP_ROAM.minZ) o.z = SHEEP_ROAM.minZ;
+    if (o.z > SHEEP_ROAM.maxZ) o.z = SHEEP_ROAM.maxZ;
+  }
+
+  function pickWaypointIndex(curX, curZ, minDist) {
+    var d = currentVillageD();
+    for (var attempt = 0; attempt < 8; attempt++) {
+      var idx = Math.floor(Math.random() * VILLAGE_WAYPOINTS.length);
+      var w = VILLAGE_WAYPOINTS[idx];
+      if (w.d > d) continue;
+      var dx = w.x - curX, dz = w.z - curZ;
+      if (dx * dx + dz * dz < minDist * minDist) continue;
+      return idx;
+    }
+    for (var i = 0; i < VILLAGE_WAYPOINTS.length; i++) {
+      if (VILLAGE_WAYPOINTS[i].d <= d) return i;
+    }
+    return 0;
+  }
+
+  function pickVillagerTarget(v) {
+    var w = VILLAGE_WAYPOINTS[pickWaypointIndex(v.x, v.z, 0.9)];
+    v.tx = w.x;
+    v.tz = w.z;
+  }
+
+  function pickSheepTarget(sh) {
+    for (var attempt = 0; attempt < 8; attempt++) {
+      var tx = SHEEP_ROAM.minX + Math.random() * (SHEEP_ROAM.maxX - SHEEP_ROAM.minX);
+      var tz = SHEEP_ROAM.minZ + Math.random() * (SHEEP_ROAM.maxZ - SHEEP_ROAM.minZ);
+      var dx = tx - sh.x, dz = tz - sh.z;
+      if (dx * dx + dz * dz < 0.8) continue;
+      var blocked = false;
+      for (var i = 0; i < villageObstacles.length; i++) {
+        var ob = villageObstacles[i];
+        var ox = tx - ob.x, oz = tz - ob.z;
+        var rr = ob.r + 0.3;
+        if (ox * ox + oz * oz < rr * rr) { blocked = true; break; }
+      }
+      if (!blocked) { sh.tx = tx; sh.tz = tz; return; }
+    }
+    sh.tx = (SHEEP_ROAM.minX + SHEEP_ROAM.maxX) * 0.5;
+    sh.tz = (SHEEP_ROAM.minZ + SHEEP_ROAM.maxZ) * 0.5;
+  }
+
+  // 도시 발전도 D(1~10)에 따라 마을 오브젝트 동적 구성 + 살아있는 주민·양·연기·나무
   function updateVillageView() {
     if (!villageGroup) return;
+    var d = currentVillageD();
+    var race = currentVillageRace();
+    var key = (G ? 'game' : 'preview') + ':' + d + ':' + race;
+    // 같은 구성이면 다시 만들지 않는다 (매일 재구성으로 주민 위치가 튀지 않게)
+    if (key === villageBuiltKey && villageGroup.children.length > 0) return;
+
+    // 이전 연기 재질 정리 (퍼프마다 복제된 재질)
+    for (var si = 0; si < smokeEmitters.length; si++) {
+      for (var sp = 0; sp < smokeEmitters[si].puffs.length; sp++) {
+        if (smokeEmitters[si].puffs[sp].mat) smokeEmitters[si].puffs[sp].mat.dispose();
+      }
+    }
     while (villageGroup.children.length > 0) {
       villageGroup.remove(villageGroup.children[0]);
     }
-    var d = G ? G.D : 1;
+    villagers = [];
+    sheepList = [];
+    swayTrees = [];
+    smokeEmitters = [];
+    pennants = [];
+    villageObstacles = [];
+    villageBuiltKey = key;
 
-    function place(file, x, z, s, ry) {
-      if (!loadedModels[file]) return;
+    function addStatic(file, x, z, s, ry) {
+      if (!loadedModels[file]) return null;
       var m = loadedModels[file].clone();
       m.position.set(x, 0, z);
       m.scale.setScalar(s);
       m.rotation.y = ry || 0;
       villageGroup.add(m);
+      return m;
+    }
+
+    function addTree(x, z, s, ry) {
+      var m = addStatic('tree.glb', x, z, s, ry);
+      if (!m) return;
+      swayTrees.push({ mesh: m, phase: swayTrees.length * 1.9 + x * 0.7 });
+      villageObstacles.push({ x: x, z: z, r: 0.7 * s });
+    }
+
+    function addSmokeEmitter(ex, ey, ez) {
+      var puffs = [];
+      for (var k = 0; k < 4; k++) {
+        var mat = new THREE.MeshLambertMaterial(ambientShared.smokeMatBase);
+        var mesh = new THREE.Mesh(ambientShared.smokeGeo, mat);
+        mesh.visible = false;
+        villageGroup.add(mesh);
+        puffs.push({
+          mesh: mesh, mat: mat,
+          age: -(k * 0.62) - Math.random() * 0.25,
+          life: 2.4 + k * 0.15,
+          rise: 0.5 + k * 0.06,
+          phase: k * 2.1 + ex * 0.9
+        });
+      }
+      smokeEmitters.push({ x: ex, y: ey, z: ez, puffs: puffs });
+    }
+
+    function addHouse(x, z, s, ry) {
+      var m = addStatic('house.glb', x, z, s, ry);
+      if (!m) return;
+      villageObstacles.push({ x: x, z: z, r: 1.45 * s });
+      // house.glb 굴뚝 꼭대기 (로컬 0.95, 3.45, -0.25)을 회전·스케일해 연기 위치로
+      var lx = 0.95, ly = 3.45, lz = -0.25;
+      var a = ry || 0;
+      var c = Math.cos(a), sn = Math.sin(a);
+      var ex = x + (lx * c + lz * sn) * s;
+      var ey = ly * s - 0.05;
+      var ez = z + (-lx * sn + lz * c) * s;
+      addSmokeEmitter(ex, ey, ez);
+    }
+
+    function addShop(x, z, s, ry) {
+      var m = addStatic('shop.glb', x, z, s, ry);
+      if (!m) return;
+      villageObstacles.push({ x: x, z: z, r: 1.7 * s });
+    }
+
+    function addWindmill(x, z, s, ry) {
+      var m = addStatic('windmill.glb', x, z, s, ry);
+      if (!m) return;
+      villageObstacles.push({ x: x, z: z, r: 1.55 * s });
+      // 풍차는 색상별로 병합된 메시라 회전 날개가 따로 없다 — 통째로 돌리지 않고 꼭대기 깃발만 살랑이게
+      var pg = new THREE.Group();
+      pg.position.set(x, 4.55 * s, z);
+      var pole = new THREE.Mesh(ambientShared.poleGeo, ambientShared.poleMat);
+      pole.position.y = 0.21;
+      pg.add(pole);
+      var flagPivot = new THREE.Group();
+      flagPivot.position.y = 0.38;
+      flagPivot.add(new THREE.Mesh(ambientShared.flagGeo, ambientShared.flagMat));
+      pg.add(flagPivot);
+      villageGroup.add(pg);
+      pennants.push({ pivot: flagPivot, phase: pennants.length * 1.7 });
+    }
+
+    function addBridge(x, z, s, ry) {
+      var m = addStatic('bridge.glb', x, z, s, ry);
+      if (!m) return;
+      villageObstacles.push({ x: x, z: z, r: 0.9 });
+    }
+
+    function addSheep(x, z, s, ry) {
+      var m = addStatic('sheep.glb', x, z, s, ry || 0);
+      if (!m) return;
+      m.rotation.order = 'YXZ';
+      var sh = {
+        mesh: m, x: x, z: z, tx: x, tz: z,
+        rot: ry || 0,
+        speed: 0.22 + Math.random() * 0.1,
+        walkPhase: Math.random() * 6.28,
+        state: 'graze', timer: 0.7 + Math.random() * 2.0,
+        dip: 0.6, phase: Math.random() * 6.28
+      };
+      sheepList.push(sh);
+    }
+
+    function addVillagers() {
+      var src = loadedModels[race + '.glb'] || loadedModels['human.glb'];
+      if (!src) return;
+      var count = Math.min(10, 3 + d); // D1=4명 ... D10=10명
+      var startIdx = [0, 6, 3, 8, 5, 1, 9, 4, 7, 2];
+      for (var i = 0; i < count; i++) {
+        var m = src.clone();
+        m.rotation.order = 'YXZ';
+        var w = VILLAGE_WAYPOINTS[startIdx[i % startIdx.length]];
+        _tmpPos.x = w.x + (Math.random() - 0.5) * 0.5;
+        _tmpPos.z = w.z + (Math.random() - 0.5) * 0.5;
+        clampToRoam(_tmpPos);
+        pushOutObstacles(_tmpPos);
+        clampToRoam(_tmpPos);
+        var sc = 0.42 + (i % 3) * 0.025; // 0.42~0.47 (왕 0.75보다 작은 주민)
+        m.scale.setScalar(sc);
+        var v = {
+          mesh: m, x: _tmpPos.x, z: _tmpPos.z, tx: _tmpPos.x, tz: _tmpPos.z,
+          rot: Math.random() * 6.28, speed: 0.52 + Math.random() * 0.24,
+          walkPhase: Math.random() * 6.28, phase: Math.random() * 6.28,
+          state: 'pause', timer: 0.05 + Math.random() * 1.1
+        };
+        m.position.set(v.x, 0.012, v.z);
+        m.rotation.set(0, v.rot, 0);
+        villageGroup.add(m);
+        villagers.push(v);
+        pickVillagerTarget(v);
+      }
     }
 
     // 기본 성채
-    place('castle.glb', 0, -3.0, 1.05, 0);
+    addStatic('castle.glb', 0, -3.0, 1.05, 0);
+    villageObstacles.push({ x: 0, z: -3.0, r: 2.05 });
 
     // D1 기본
-    place('house.glb', -2.8, 1.5, 0.65, 0.4);
-    place('tree.glb', 3.4, 2.2, 0.65, 0);
-    place('sheep.glb', 1.8, 1.0, 0.55, -0.6);
+    addHouse(-2.8, 1.5, 0.65, 0.4);
+    addTree(3.4, 2.2, 0.65, 0);
+    addSheep(1.8, 1.0, 0.55, -0.6);
+    addSheep(-1.5, 3.35, 0.5, 0.7); // D1부터 양 2마리
 
     if (d >= 2) {
-      place('shop.glb', 3.3, -1.2, 0.7, -0.5);
-      place('tree.glb', -3.6, -0.8, 0.7, 0);
+      addShop(3.3, -1.2, 0.7, -0.5);
+      addTree(-3.6, -0.8, 0.7, 0);
     }
     if (d >= 4) {
-      place('windmill.glb', -4.0, -1.6, 0.8, 0.2);
-      place('house.glb', -3.8, 2.3, 0.65, -0.2);
-      place('bridge.glb', 0, 3.8, 0.6, 0);
+      addWindmill(-4.0, -1.6, 0.8, 0.2);
+      addHouse(-3.8, 2.3, 0.65, -0.2);
+      addBridge(0, 3.8, 0.6, 0);
     }
     if (d >= 7) {
-      place('shop.glb', 4.0, 1.0, 0.75, 0.8);
-      place('house.glb', 2.5, -2.4, 0.7, -0.9);
-      place('tree.glb', -1.9, 3.4, 0.7, 0.5);
+      addShop(4.0, 1.0, 0.75, 0.8);
+      addHouse(2.5, -2.4, 0.7, -0.9);
+      addTree(-1.9, 3.4, 0.7, 0.5);
     }
     if (d >= 10) {
-      place('house.glb', 4.2, -2.2, 0.75, -1.2);
-      place('windmill.glb', 3.9, 3.0, 0.7, 0.9);
-      place('sheep.glb', -2.5, 0.7, 0.6, 0.4);
+      addHouse(4.2, -2.2, 0.75, -1.2);
+      addWindmill(3.9, 3.0, 0.7, 0.9);
+      addSheep(-2.5, 0.7, 0.6, 0.4);
     }
+
+    // 장애물이 모두 정해진 뒤 양 목적지 설정
+    for (var shI = 0; shI < sheepList.length; shI++) pickSheepTarget(sheepList[shI]);
+    addVillagers();
+  }
+
+  // 매 프레임 호출 — 새 객체 할당 없이 마을 생명만 움직인다
+  function updateVillageLife(dt, t) {
+    var i, j;
+
+    // 1) 주민: 웨이포인트 사이를 걷고, 도착하면 잠시 둘러본다
+    for (i = 0; i < villagers.length; i++) {
+      var v = villagers[i];
+      var m = v.mesh;
+      if (v.state === 'pause') {
+        v.timer -= dt;
+        v.rot += Math.sin(t * 1.4 + v.phase) * dt * 0.35;
+        m.position.set(v.x, 0.012 + Math.sin(t * 2.2 + v.phase) * 0.012, v.z);
+        m.rotation.set(0, v.rot, 0);
+        if (v.timer <= 0) {
+          pickVillagerTarget(v);
+          v.state = 'walk';
+        }
+      } else {
+        var dx = v.tx - v.x, dz = v.tz - v.z;
+        var dist = Math.sqrt(dx * dx + dz * dz);
+        if (dist < 0.09) {
+          v.state = 'pause';
+          v.timer = 0.9 + ((v.phase * 7.13) % 1.8);
+          m.position.y = 0.012;
+          m.rotation.set(0, v.rot, 0);
+        } else {
+          var step = v.speed * dt;
+          if (step > dist) step = dist;
+          var targetRot = Math.atan2(dx, dz);
+          var diff = targetRot - v.rot;
+          while (diff > Math.PI) diff -= Math.PI * 2;
+          while (diff < -Math.PI) diff += Math.PI * 2;
+          var turn = dt * 7;
+          if (turn > 1) turn = 1;
+          v.rot += diff * turn;
+          v.x += dx / dist * step;
+          v.z += dz / dist * step;
+          _tmpPos.x = v.x; _tmpPos.z = v.z;
+          clampToRoam(_tmpPos);
+          pushOutObstacles(_tmpPos);
+          clampToRoam(_tmpPos);
+          v.x = _tmpPos.x; v.z = _tmpPos.z;
+          v.walkPhase += step * 12;
+          var hop = Math.abs(Math.sin(v.walkPhase)) * 0.085;
+          m.position.set(v.x, hop + 0.004, v.z);
+          m.rotation.set(0.04, v.rot, Math.sin(v.walkPhase) * 0.085);
+        }
+      }
+    }
+
+    // 2) 양: 초원 안을 천천히 걷다가 고개를 숙여 풀을 뜯는다
+    for (i = 0; i < sheepList.length; i++) {
+      var sh = sheepList[i];
+      var sm = sh.mesh;
+      if (sh.state === 'graze') {
+        sh.timer -= dt;
+        var gTarget = sh.timer > 0.35 ? 1 : 0;
+        sh.dip += (gTarget - sh.dip) * Math.min(1, dt * 4);
+        sm.position.set(sh.x, 0.004 + Math.abs(Math.sin(t * 1.6 + sh.phase)) * 0.006, sh.z);
+        sm.rotation.set(0.24 * sh.dip, sh.rot, Math.sin(t * 1.5 + sh.phase) * 0.02);
+        if (sh.timer <= 0) {
+          pickSheepTarget(sh);
+          sh.state = 'walk';
+        }
+      } else {
+        var sdx = sh.tx - sh.x, sdz = sh.tz - sh.z;
+        var sdist = Math.sqrt(sdx * sdx + sdz * sdz);
+        if (sdist < 0.12) {
+          sh.state = 'graze';
+          sh.timer = 2.2 + ((sh.phase * 5.7) % 2.6);
+        } else {
+          var sstep = sh.speed * dt;
+          if (sstep > sdist) sstep = sdist;
+          var sTargetRot = Math.atan2(sdx, sdz);
+          var sdiff = sTargetRot - sh.rot;
+          while (sdiff > Math.PI) sdiff -= Math.PI * 2;
+          while (sdiff < -Math.PI) sdiff += Math.PI * 2;
+          var sturn = dt * 2.6;
+          if (sturn > 1) sturn = 1;
+          sh.rot += sdiff * sturn;
+          sh.x += sdx / sdist * sstep;
+          sh.z += sdz / sdist * sstep;
+          _tmpPos.x = sh.x; _tmpPos.z = sh.z;
+          pushOutObstacles(_tmpPos);
+          clampSheep(_tmpPos);
+          sh.x = _tmpPos.x; sh.z = _tmpPos.z;
+          sh.dip += (0 - sh.dip) * Math.min(1, dt * 4);
+          sh.walkPhase += sstep * 14;
+          var sHop = Math.abs(Math.sin(sh.walkPhase)) * 0.032;
+          sm.position.set(sh.x, sHop + 0.003, sh.z);
+          sm.rotation.set(0.24 * sh.dip, sh.rot, Math.sin(sh.walkPhase) * 0.035);
+        }
+      }
+    }
+
+    // 3) 왕: 성 앞에서 가볍게 좌우로 거닐고 호흡한다
+    if (kingMesh) {
+      var kx = KING_HOME.x + Math.sin(t * 0.42) * 0.65;
+      var kz = KING_HOME.z + Math.cos(t * 0.31) * 0.1;
+      var kb = Math.sin(t * 1.9);
+      var ks = KING_HOME.scale;
+      kingMesh.position.set(kx, 0.025 + kb * 0.02, kz);
+      kingMesh.scale.set(ks * (1 - kb * 0.007), ks * (1 + kb * 0.016), ks * (1 - kb * 0.007));
+      kingMesh.rotation.set(0, Math.sin(t * 0.42 + 0.7) * 0.26, Math.sin(t * 0.42) * 0.022);
+    }
+
+    // 4) 구름: 섬 뒤 하늘을 천천히 흐른다
+    for (i = 0; i < clouds.length; i++) {
+      var c = clouds[i];
+      c.x += c.speed * dt;
+      if (c.x > 17) c.x = -17;
+      c.group.position.x = c.x;
+      c.group.position.y = c.baseY + Math.sin(t * 0.32 + c.phase) * 0.16;
+    }
+
+    // 5) 굴뚝 연기: 떠오르며 커지고 옅어진다
+    for (i = 0; i < smokeEmitters.length; i++) {
+      var em = smokeEmitters[i];
+      for (j = 0; j < em.puffs.length; j++) {
+        var pf = em.puffs[j];
+        pf.age += dt;
+        if (pf.age < 0) { if (pf.mesh.visible) pf.mesh.visible = false; continue; }
+        if (pf.age >= pf.life) {
+          pf.age -= pf.life;
+          if (pf.age < 0) { pf.mesh.visible = false; continue; }
+        }
+        var f = pf.age / pf.life;
+        if (!pf.mesh.visible) pf.mesh.visible = true;
+        pf.mesh.position.set(
+          em.x + f * 0.28 + Math.sin(t * 1.6 + pf.phase) * 0.06,
+          em.y + f * pf.rise,
+          em.z - f * 0.05 + Math.cos(t * 1.3 + pf.phase) * 0.03
+        );
+        pf.mesh.scale.setScalar(0.06 + f * 0.24);
+        pf.mesh.rotation.y = t * 0.4 + pf.phase;
+        var op = f < 0.18 ? (f / 0.18) : (1 - (f - 0.18) / 0.82);
+        if (op < 0) op = 0;
+        pf.mat.opacity = op * op * 0.5;
+      }
+    }
+
+    // 6) 나무 흔들림 · 풍차 깃발
+    for (i = 0; i < swayTrees.length; i++) {
+      var tr = swayTrees[i];
+      tr.mesh.rotation.z = Math.sin(t * 0.75 + tr.phase) * 0.028;
+      tr.mesh.rotation.x = Math.cos(t * 0.58 + tr.phase * 1.3) * 0.017;
+    }
+    for (i = 0; i < pennants.length; i++) {
+      var pn = pennants[i];
+      pn.pivot.rotation.y = Math.sin(t * 3.0 + pn.phase) * 0.55;
+      pn.pivot.rotation.z = Math.sin(t * 2.1 + pn.phase) * 0.08;
+    }
+  }
+
+  function villageSnapshot() {
+    var snap = {
+      builtKey: villageBuiltKey,
+      d: currentVillageD(),
+      race: currentVillageRace(),
+      ambientTime: ambientTime,
+      waypointCount: VILLAGE_WAYPOINTS.length,
+      obstacleCount: villageObstacles.length,
+      obstacles: [],
+      villagers: [],
+      sheep: [],
+      king: null,
+      clouds: [],
+      smoke: [],
+      trees: [],
+      pennants: [],
+      drawCalls: renderer ? renderer.info.render.calls : 0,
+      triangles: renderer ? renderer.info.render.triangles : 0
+    };
+    var i, j;
+    for (i = 0; i < villageObstacles.length; i++) {
+      snap.obstacles.push({ x: villageObstacles[i].x, z: villageObstacles[i].z, r: villageObstacles[i].r });
+    }
+    for (i = 0; i < villagers.length; i++) {
+      var v = villagers[i];
+      snap.villagers.push({ x: +v.x.toFixed(4), y: +v.mesh.position.y.toFixed(4), z: +v.z.toFixed(4), rotY: +v.rot.toFixed(4), state: v.state });
+    }
+    for (i = 0; i < sheepList.length; i++) {
+      var sh = sheepList[i];
+      snap.sheep.push({ x: +sh.x.toFixed(4), y: +sh.mesh.position.y.toFixed(4), z: +sh.z.toFixed(4), rotX: +sh.mesh.rotation.x.toFixed(4), state: sh.state });
+    }
+    if (kingMesh) {
+      snap.king = { x: +kingMesh.position.x.toFixed(4), y: +kingMesh.position.y.toFixed(4), z: +kingMesh.position.z.toFixed(4), rotY: +kingMesh.rotation.y.toFixed(4), scaleY: +kingMesh.scale.y.toFixed(4) };
+    }
+    for (i = 0; i < clouds.length; i++) {
+      snap.clouds.push({ x: +clouds[i].group.position.x.toFixed(4), y: +clouds[i].group.position.y.toFixed(4), z: +clouds[i].group.position.z.toFixed(4) });
+    }
+    for (i = 0; i < smokeEmitters.length; i++) {
+      for (j = 0; j < smokeEmitters[i].puffs.length; j++) {
+        var pf = smokeEmitters[i].puffs[j];
+        snap.smoke.push({ x: +pf.mesh.position.x.toFixed(4), y: +pf.mesh.position.y.toFixed(4), z: +pf.mesh.position.z.toFixed(4), opacity: +pf.mat.opacity.toFixed(4), visible: pf.mesh.visible, age: +pf.age.toFixed(3) });
+      }
+    }
+    for (i = 0; i < swayTrees.length; i++) {
+      snap.trees.push({ x: +swayTrees[i].mesh.position.x.toFixed(4), z: +swayTrees[i].mesh.position.z.toFixed(4), rotZ: +swayTrees[i].mesh.rotation.z.toFixed(4), rotX: +swayTrees[i].mesh.rotation.x.toFixed(4) });
+    }
+    for (i = 0; i < pennants.length; i++) {
+      snap.pennants.push({ rotY: +pennants[i].pivot.rotation.y.toFixed(4) });
+    }
+    return snap;
   }
 
   function bindInput() {
@@ -1701,6 +2245,12 @@
       hemiLight.intensity = 0.3 + sunFactor * 0.8;
     }
 
+    // 마을 생명(주민·양·왕·구름·연기·나무) — 정지·모달 중에도 천천히 살아 움직이고 ×2에서는 조금 빠르게
+    var lifeRate = speedMode === 2 ? 1.35 : (speedMode === 0 ? 0.55 : 1.0);
+    if (hasBlockingOverlay) lifeRate *= 0.65;
+    ambientTime += dt * lifeRate;
+    updateVillageLife(dt * lifeRate, ambientTime);
+
     if (lastDirty) {
       renderHUD();
       lastDirty = false;
@@ -1727,7 +2277,7 @@
 
   // 디버깅 훅 (window.__tinyking)
   window.__tinyking = {
-    version: '0.2.2',
+    version: '0.2.3',
     state: function () {
       if (G) normalizeMetrics(G);
       return JSON.parse(JSON.stringify(G));
@@ -1737,6 +2287,7 @@
       return JSON.parse(JSON.stringify(G));
     },
     save: function () { saveGame(); },
+    village: villageSnapshot,
     reset: function () {
       localStorage.removeItem(SAVE_KEY);
       localStorage.removeItem(SAVE_BAK);
