@@ -7,10 +7,10 @@
 - 안드로이드 앱: 전체 화면 WebView 하나 (`MainActivity.kt`)
 - 게임 본체: `app/src/main/assets/www/index.html` — Three.js 단일 파일
 - 3D 에셋: `app/src/main/assets/www/models/*.glb` — `jdene827/god-watch` 에서 가져온 15종 그대로
-- `versionCode 2`, `versionName 0.2.2`, `applicationId com.jdene.tinyking`, `minSdk 24`, `targetSdk 36`
+- `versionCode 3`, `versionName 0.2.3`, `applicationId com.jdene.tinyking`, `minSdk 24`, `targetSdk 36`
 - 앱 이름: **Tiny King** (한국어 기기에서는 `왕놀이`)
 
-## 지금 상태 — 0.2.2 (검토 필수 항목 수정)
+## 지금 상태 — 0.2.3 (살아있는 마을)
 
 | 항목 | 내용 |
 | --- | --- |
@@ -18,6 +18,7 @@
 | 3D 에셋 | 종족 8종 + 마을·건물 7종, 총 15개 `.glb` (추가 에셋 없이 100% 재사용) |
 | 현재 화면 | 종족 선택(일반 5종 직접 선택 + 유니크 3종은 잠금: 랜덤 추첨 시에만 정령 4%·기계 4%·용혈 2% = 10% 확률로 등장), 왕 이름 입력, 3D 왕국 성+발전도(D1~10) 비례 마을 확장, 밤낮 조명 전환, 상단 HUD(5종 지표·일/주/분기·D/S/위협도), 일일 아침 안건 카드 및 4대 부서(재무·군사·외교·내정), 3개 이웃 AI 왕국 외교·전쟁, 위협 침공 예고 및 전투 리포트, 멸망(함락·반란·파산) 시 연대기 기록 및 무한 재시작 |
 | 0.2.2 수정 | 버전 표기 통일(`versionCode 2`·`0.2.2`), `targetSdk 36`, 릴리스 서명 안전화(디버그 키 fallback 제거), `INTERNET` 권한 제거, 신규 보호 4분기(112일) 해제 즉사 방지(파산 카운트 미누적·종료 7일 전 예고·위협 상한 30·종료 완충·소요 사태), 침공 병력 공식 완화(발전도·성벽·동맹 반영), 유니크 종족 카드 잠금 |
+| 0.2.3 추가 | 살아있는 마을 — 선택 종족 `.glb`로 걷고 멈추고 둘러보는 주민(발전도 D에 따라 4~10명, 웨이포인트 순찰·통통 튀는 걸음·장애물 회피), 초원을 거니는 양( D1부터 2마리, 풀 뜯기), 성 앞을 거니는 왕(호흡·좌우 이동), 흘러가는 구름, 굴뚝 연기, 나무 바람 흔들림, 풍차 꼭대기 깃발. 시작 화면·일시정지·모달 뒤에서도 마을이 계속 움직임 |
 | CI | `.github/workflows/ci.yml` — push/PR 마다 Web 문법 검사(`scripts/check_web.sh`) 및 Debug APK 빌드 |
 
 ## 만드는 방법 — 폰에 바로 설치 (Debug APK)
