@@ -325,7 +325,7 @@
     { x: -2.9, z: 3.2, d: 10 }   // 넓어진 초원 끝
   ];
   var VILLAGE_ROAM = { cx: 0, cz: 1.2, rx: 4.2, rz: 3.2 };
-  var SHEEP_ROAM = { minX: -3.0, maxX: 2.8, minZ: 0.4, maxZ: 3.9 };
+  var SHEEP_ROAM = { cx: 0.4, cz: 2.4, r: 1.7 };
   var KING_HOME = { x: 0, z: -1.2, scale: 0.75 };
   var villageBuiltKey = '';
   var previewRace = 'human';
@@ -1728,10 +1728,13 @@
   }
 
   function clampSheep(o) {
-    if (o.x < SHEEP_ROAM.minX) o.x = SHEEP_ROAM.minX;
-    if (o.x > SHEEP_ROAM.maxX) o.x = SHEEP_ROAM.maxX;
-    if (o.z < SHEEP_ROAM.minZ) o.z = SHEEP_ROAM.minZ;
-    if (o.z > SHEEP_ROAM.maxZ) o.z = SHEEP_ROAM.maxZ;
+    var dx = o.x - SHEEP_ROAM.cx, dz = o.z - SHEEP_ROAM.cz;
+    var d = Math.sqrt(dx * dx + dz * dz);
+    if (d > SHEEP_ROAM.r) {
+      var s = SHEEP_ROAM.r / d;
+      o.x = SHEEP_ROAM.cx + dx * s;
+      o.z = SHEEP_ROAM.cz + dz * s;
+    }
   }
 
   function pickWaypointIndex(curX, curZ, minDist) {
@@ -1758,8 +1761,10 @@
 
   function pickSheepTarget(sh) {
     for (var attempt = 0; attempt < 8; attempt++) {
-      var tx = SHEEP_ROAM.minX + Math.random() * (SHEEP_ROAM.maxX - SHEEP_ROAM.minX);
-      var tz = SHEEP_ROAM.minZ + Math.random() * (SHEEP_ROAM.maxZ - SHEEP_ROAM.minZ);
+      var ang = Math.random() * Math.PI * 2;
+      var rad = Math.sqrt(Math.random()) * SHEEP_ROAM.r;
+      var tx = SHEEP_ROAM.cx + Math.cos(ang) * rad;
+      var tz = SHEEP_ROAM.cz + Math.sin(ang) * rad;
       var dx = tx - sh.x, dz = tz - sh.z;
       if (dx * dx + dz * dz < 0.8) continue;
       var blocked = false;
@@ -1771,8 +1776,8 @@
       }
       if (!blocked) { sh.tx = tx; sh.tz = tz; return; }
     }
-    sh.tx = (SHEEP_ROAM.minX + SHEEP_ROAM.maxX) * 0.5;
-    sh.tz = (SHEEP_ROAM.minZ + SHEEP_ROAM.maxZ) * 0.5;
+    sh.tx = SHEEP_ROAM.cx;
+    sh.tz = SHEEP_ROAM.cz;
   }
 
   // 도시 발전도 D(1~10)에 따라 마을 오브젝트 동적 구성 + 살아있는 주민·양·연기·나무
@@ -1909,6 +1914,7 @@
         clampToRoam(_tmpPos);
         pushOutObstacles(_tmpPos);
         clampToRoam(_tmpPos);
+        pushOutObstacles(_tmpPos);
         var sc = 0.42 + (i % 3) * 0.025; // 0.42~0.47 (왕 0.75보다 작은 주민)
         m.scale.setScalar(sc);
         var v = {
@@ -1932,8 +1938,8 @@
     // D1 기본
     addHouse(-2.8, 1.5, 0.65, 0.4);
     addTree(3.4, 2.2, 0.65, 0);
-    addSheep(1.8, 1.0, 0.55, -0.6);
-    addSheep(-1.5, 3.35, 0.5, 0.7); // D1부터 양 2마리
+    addSheep(1.7, 1.4, 0.55, -0.6);
+    addSheep(-0.9, 2.9, 0.5, 0.7); // D1부터 양 2마리
 
     if (d >= 2) {
       addShop(3.3, -1.2, 0.7, -0.5);
@@ -1952,7 +1958,7 @@
     if (d >= 10) {
       addHouse(4.2, -2.2, 0.75, -1.2);
       addWindmill(3.9, 3.0, 0.7, 0.9);
-      addSheep(-2.5, 0.7, 0.6, 0.4);
+      addSheep(-1.0, 2.6, 0.6, 0.4);
     }
 
     // 장애물이 모두 정해진 뒤 양 목적지 설정
@@ -2001,6 +2007,7 @@
           clampToRoam(_tmpPos);
           pushOutObstacles(_tmpPos);
           clampToRoam(_tmpPos);
+          pushOutObstacles(_tmpPos);
           v.x = _tmpPos.x; v.z = _tmpPos.z;
           v.walkPhase += step * 12;
           var hop = Math.abs(Math.sin(v.walkPhase)) * 0.085;
@@ -2040,12 +2047,17 @@
           var sturn = dt * 2.6;
           if (sturn > 1) sturn = 1;
           sh.rot += sdiff * sturn;
-          sh.x += sdx / sdist * sstep;
-          sh.z += sdz / sdist * sstep;
-          _tmpPos.x = sh.x; _tmpPos.z = sh.z;
-          pushOutObstacles(_tmpPos);
+          _tmpPos.x = sh.x + sdx / sdist * sstep;
+          _tmpPos.z = sh.z + sdz / sdist * sstep;
           clampSheep(_tmpPos);
-          sh.x = _tmpPos.x; sh.z = _tmpPos.z;
+          pushOutObstacles(_tmpPos);
+          var cdx = _tmpPos.x - SHEEP_ROAM.cx, cdz = _tmpPos.z - SHEEP_ROAM.cz;
+          if (cdx * cdx + cdz * cdz > SHEEP_ROAM.r * SHEEP_ROAM.r + 0.0001) {
+            // 장애물에 밀려 초원 밖으로 나가게 되면 이번 이동을 취소하고 다른 목적지를 고른다
+            pickSheepTarget(sh);
+          } else {
+            sh.x = _tmpPos.x; sh.z = _tmpPos.z;
+          }
           sh.dip += (0 - sh.dip) * Math.min(1, dt * 4);
           sh.walkPhase += sstep * 14;
           var sHop = Math.abs(Math.sin(sh.walkPhase)) * 0.032;
