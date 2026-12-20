@@ -26,8 +26,8 @@ android {
         applicationId = "com.jdene.tinyking"
         minSdk = 24
         targetSdk = 36
-        versionCode = 3
-        versionName = "0.2.3"
+        versionCode = 4
+        versionName = "0.2.4"
 
         vectorDrawables { useSupportLibrary = true }
     }

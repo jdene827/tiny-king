@@ -29,12 +29,10 @@
   .badge-handicap { background: #6b431e; color: #ffd699; }
   .badge-danger { background: #6b2020; color: #ffb4b4; }
 
-  /* 시간 조절 바 */
-  .time-ctrl { display: flex; gap: 4px; background: rgba(14,22,38,0.9); padding: 2px 4px; border-radius: 8px;
-    border: 1px solid rgba(130,165,220,0.2); }
-  .btn-speed { background: transparent; border: none; color: #9bb1d3; font-size: 10px;
-    padding: 2px 5px; border-radius: 4px; cursor: pointer; }
-  .btn-speed.active { background: #2c4a7c; color: #fff; font-weight: bold; }
+  /* 0.2.4 모션 줄임 토글 (속도 조절 버튼은 제거됨 — 하루는 하루 마감으로만 진행) */
+  .btn-motion { background: transparent; border: 1px solid rgba(130,165,220,0.3); color: #9bb1d3; font-size: 10px;
+    padding: 1px 5px; border-radius: 5px; cursor: pointer; }
+  .btn-motion.active { background: #2c4a7c; color: #fff; border-color: #5580c0; }
 
   /* 하단 바 */
   #bottom-bar { position: fixed; left: 0; right: 0; bottom: 0; padding: 8px 10px 14px;
@@ -74,10 +72,95 @@
   .btn-sub:active { filter: brightness(1.2); }
 
   /* 토스트 알림 */
-  #toast { position: fixed; top: 70px; left: 50%; transform: translateX(-50%); background: rgba(18,28,48,0.95);
+  #toast { position: fixed; top: 158px; left: 50%; transform: translateX(-50%); background: rgba(18,28,48,0.95);
     border: 1px solid #ffd276; color: #fff; padding: 6px 14px; border-radius: 20px; font-size: 12px;
     z-index: 50; display: none; pointer-events: none; box-shadow: 0 4px 14px rgba(0,0,0,0.4); }
   .warn-box { background: rgba(80,20,20,0.5); border: 1px solid #c94f4f; border-radius: 8px; padding: 8px; margin: 6px 0; }
+  .btn-sub:disabled { opacity: 0.4; pointer-events: none; }
+
+  /* 0.2.4 타임라인 배지 (진행 중 사절·행군 1줄 고정) */
+  #timeline-badge { position: fixed; top: 72px; left: 50%; transform: translateX(-50%); z-index: 11;
+    display: none; max-width: calc(100% - 20px); background: rgba(14,22,38,0.9); border: 1px solid rgba(130,165,220,0.3);
+    color: #d8e6fb; border-radius: 12px; padding: 3px 10px; font-size: 10.5px; white-space: nowrap;
+    overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
+  #timeline-badge .tl-item { display: inline-block; margin: 0 4px; }
+  #timeline-badge .tl-alert { color: #ffb0a6; font-weight: 700; }
+
+  /* 0.2.4 오늘의 왕명 체크리스트 (D1~D3) / 선택 과제 (D4+) */
+  #royal-goals { position: fixed; top: 98px; left: 10px; z-index: 11; max-width: 232px;
+    background: rgba(14,22,38,0.78); border: 1px solid rgba(255,214,120,0.28); border-radius: 10px;
+    padding: 5px 8px; font-size: 10.5px; color: #dbe7fa; pointer-events: none; }
+  #royal-goals .rg-title { color: #ffd678; font-weight: 700; margin-bottom: 2px; }
+  #royal-goals .rg-item { line-height: 1.45; }
+  #royal-goals .rg-item.done { color: #8fe6a6; text-decoration: line-through; }
+  #royal-goals.collapsed { padding: 3px 7px; font-size: 10px; max-width: 214px; opacity: 0.92; }
+  #royal-goals.collapsed .rg-title { display: inline; margin-right: 4px; margin-bottom: 0; }
+  #royal-goals.collapsed .rg-item { display: inline; }
+
+  /* 0.2.4 하루 마감 요약 카드 */
+  .summary-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 5px 8px; margin: 6px 0 8px; }
+  .sum-cell { background: #16233d; border: 1px solid #2a3d60; border-radius: 8px; padding: 5px 7px; font-size: 10.5px; color: #b9cbe6; }
+  .sum-cell b { display: block; font-size: 13px; color: #f2f6ff; margin-top: 1px; }
+  .sum-pos { color: #8ff0a8 !important; } .sum-neg { color: #ff9d9d !important; }
+  .summary-neighbors { font-size: 11.5px; color: #d5e3f7; line-height: 1.6; margin-bottom: 6px; }
+  .summary-events { margin: 4px 0 6px; padding: 0; list-style: none; }
+  .summary-events li { font-size: 11.5px; color: #e2ecfa; line-height: 1.5; padding: 3px 0; border-bottom: 1px dashed rgba(130,165,220,0.15); }
+  .summary-next { margin-top: 8px; font-size: 11.5px; color: #ffe3a6; background: rgba(90,68,21,0.35);
+    border: 1px solid rgba(229,176,69,0.35); border-radius: 8px; padding: 6px 8px; }
+  .summary-goal { margin-top: 6px; font-size: 11px; color: #a9c5ec; }
+  .summary-offer { background: #1a2a46; border: 1px solid #5577a8; border-radius: 8px; padding: 7px 8px; margin: 6px 0; font-size: 11.5px; }
+
+  /* 0.2.4 컷신 오버레이 — DOM 전용(WebGL 렌더러를 막지 않음). 안전 연출: 깃발·먼지·연기·아이콘만 */
+  #cutscene { position: fixed; left: 0; top: 0; right: 0; bottom: 0; z-index: 60; display: none;
+    pointer-events: none; align-items: center; justify-content: center; overflow: hidden; }
+  #cutscene.show { display: flex; }
+  #cutscene .cs-shade { position: absolute; left: 0; top: 0; right: 0; bottom: 0;
+    background: radial-gradient(circle at 50% 45%, rgba(14,24,44,0.24) 0%, rgba(6,10,20,0.62) 100%); }
+  #cutscene .cs-stage { position: absolute; left: 0; top: 0; right: 0; bottom: 0; }
+  #cutscene.cs-shake .cs-stage { animation: tk-shake 0.8s ease-in-out 2; }
+  @keyframes tk-shake {
+    0% { transform: translateX(0); } 25% { transform: translateX(-7px); } 50% { transform: translateX(0); }
+    75% { transform: translateX(7px); } 100% { transform: translateX(0); }
+  }
+  .cs-icon { position: absolute; left: 50%; top: 34%; transform: translate(-50%, -50%);
+    font-size: 64px; filter: drop-shadow(0 4px 10px rgba(0,0,0,0.5)); animation: tk-pop 0.6s ease-out 1; }
+  @keyframes tk-pop { 0% { transform: translate(-50%,-50%) scale(0.4); opacity: 0; } 100% { transform: translate(-50%,-50%) scale(1); opacity: 1; } }
+  .cs-flag { position: absolute; width: 26px; height: 18px; border-radius: 2px 8px 8px 2px;
+    background: #d9503b; box-shadow: 0 2px 4px rgba(0,0,0,0.35); transform-origin: left center;
+    animation: tk-flag 0.9s ease-in-out infinite alternate; }
+  .cs-flag.blue { background: #4d7fd0; } .cs-flag.gold { background: #e2b34a; }
+  @keyframes tk-flag { from { transform: skewY(-7deg) rotate(-4deg); } to { transform: skewY(7deg) rotate(4deg); } }
+  .cs-dust { position: absolute; width: 14px; height: 14px; border-radius: 50%;
+    background: rgba(214,196,160,0.55); animation: tk-dust 1.6s linear infinite; }
+  @keyframes tk-dust { 0% { transform: translate(0,0) scale(0.6); opacity: 0.7; } 100% { transform: translate(46px,-30px) scale(1.6); opacity: 0; } }
+  .cs-smoke { position: absolute; width: 26px; height: 26px; border-radius: 50%;
+    background: rgba(220,220,225,0.32); animation: tk-smoke 2.0s linear infinite; }
+  @keyframes tk-smoke { 0% { transform: translate(0,0) scale(0.5); opacity: 0.65; } 100% { transform: translate(-20px,-80px) scale(1.9); opacity: 0; } }
+  .cs-banner { position: relative; z-index: 2; margin-top: 130px; text-align: center; max-width: 86%;
+    background: rgba(14,22,38,0.86); border: 1px solid #e5b045; border-radius: 14px; padding: 12px 18px;
+    box-shadow: 0 10px 30px rgba(0,0,0,0.55); animation: tk-fade 0.35s ease-out 1; }
+  @keyframes tk-fade { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+  .cs-banner h3 { margin: 0 0 4px; color: #ffe08a; font-size: 18px; }
+  .cs-banner p { margin: 0; color: #d8e6fb; font-size: 12px; }
+  #cutscene-skip { position: absolute; right: 14px; top: 70px; z-index: 3; pointer-events: auto;
+    background: rgba(20,32,56,0.92); border: 1px solid #6f8fc0; color: #eaf0ff; border-radius: 8px;
+    padding: 6px 12px; font-size: 12px; cursor: pointer; }
+  body.reduce-motion #cutscene *, body.reduce-motion .cs-banner { animation: none !important; }
+  @media (prefers-reduced-motion: reduce) {
+    #cutscene *, #cutscene.cs-shake .cs-stage { animation: none !important; }
+  }
+
+  /* 0.2.4 주민 대화 말풍선 */
+  #villager-dialogue { position: fixed; left: 50%; bottom: 124px; transform: translateX(-50%);
+    width: min(380px, calc(100% - 24px)); z-index: 28; display: none;
+    background: #14213a; border: 1px solid #6f8fc0; border-radius: 14px; padding: 11px 13px;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.5); }
+  #villager-dialogue.show { display: block; }
+  #villager-dialogue .vd-speaker { color: #ffd678; font-size: 11px; font-weight: 700; margin-bottom: 4px; padding-right: 20px; }
+  #villager-dialogue .vd-text { color: #e6effc; font-size: 12.5px; line-height: 1.5; margin-bottom: 8px; }
+  #villager-dialogue .vd-choices { display: flex; flex-direction: column; gap: 5px; }
+  #villager-dialogue .vd-close { position: absolute; right: 8px; top: 6px; background: none; border: none;
+    color: #9bb1d3; font-size: 16px; cursor: pointer; }
 </style>
 </head>
 <body>
@@ -90,11 +173,7 @@
     <div style="display:flex; gap:6px; align-items:center;">
       <span id="hud-scale" class="badge badge-underdog">S 0 언더독</span>
       <span id="hud-dev" style="color:#a0cdff;">D 1</span>
-      <div class="time-ctrl">
-        <button class="btn-speed" id="sp-0">정지</button>
-        <button class="btn-speed active" id="sp-1">×1</button>
-        <button class="btn-speed" id="sp-2">×2</button>
-      </div>
+      <button class="btn-motion" id="btn-motion" title="애니메이션 줄이기">모션↓</button>
     </div>
   </div>
   <div class="hud-stats">
@@ -124,6 +203,21 @@
 <!-- 토스트 -->
 <div id="toast"></div>
 
+<!-- 0.2.4 진행 중 사절·행군 타임라인 (1줄 고정) -->
+<div id="timeline-badge"></div>
+<!-- 0.2.4 오늘의 왕명 체크리스트 (D1~D3) / 선택 과제 (D4+) -->
+<div id="royal-goals"></div>
+
+<!-- 0.2.4 연출 오버레이 (DOM 전용 — 깃발·먼지·연기·아이콘만) -->
+<div id="cutscene" data-shake-hz-cap="3" aria-hidden="true">
+  <div class="cs-shade"></div>
+  <div class="cs-stage" id="cutscene-stage"></div>
+  <div class="cs-banner"><h3 id="cs-title"></h3><p id="cs-sub"></p></div>
+  <button id="cutscene-skip">건너뛰기</button>
+</div>
+<!-- 0.2.4 주민 대화 말풍선 -->
+<div id="villager-dialogue" role="dialog" aria-label="주민 대화"></div>
+
 <!-- 모달: 종족 선택 & 시작 화면 -->
 <div class="overlay" id="modal-start">
   <div class="sheet">
@@ -145,6 +239,7 @@
     <div class="btn-group" style="margin-top:4px;">
       <button class="btn-sub" id="btn-open-chronicle">📜 지난 연대기 열람</button>
     </div>
+    <p id="app-version" style="text-align:center; font-size:10px; color:#6f86a8; margin:8px 0 0;">v0.2.4</p>
   </div>
 </div>
 
@@ -187,6 +282,17 @@
   <div class="sheet">
     <h2>⚡ 왕의 칙령 (행동력: <span id="modal-act-left">3</span>) <button class="sheet-close" data-close="modal-acts">×</button></h2>
     <div class="card-grid" id="act-list"></div>
+  </div>
+</div>
+
+<!-- 모달: 하루 마감 요약 카드 -->
+<div class="overlay" id="modal-summary">
+  <div class="sheet">
+    <h2>📋 하루 마감 보고 <button class="sheet-close" data-close="modal-summary">×</button></h2>
+    <div id="summary-body"></div>
+    <div class="btn-group" style="margin-top:10px;">
+      <button class="btn-sub primary" id="btn-summary-close">확인 — 다음 날로</button>
+    </div>
   </div>
 </div>
 
@@ -283,18 +389,38 @@
     ]
   };
 
+  var GAME_VERSION = '0.2.4';
+  var NEIGHBOR_DIST = { 1: 3, 2: 5, 3: 2 }; // 카라반 3일 · 철혈 5일 · 에메랄드 2일 (2~5일)
   var SAVE_KEY = 'tinyking.save.v2';
   var SAVE_TMP = 'tinyking.save.v2.tmp';
   var SAVE_BAK = 'tinyking.save.v2.bak';
   var CHRONICLE_KEY = 'tinyking.chronicle.v1';
+  var PREFS_KEY = 'tinyking.prefs.v1';
 
   // 게임 런타임 상태
   var G = null;
-  var speedMode = 1; // 0: 정지, 1: 보통(8초), 2: 빠름(4초)
-  var speedTimer = 0;
   var activeOverlays = [];
   var retryUsed = false;
   var lastDirty = true;
+  // 0.2.4 — 날짜는 오직 '하루 마감'에서만 진행된다 (실시간 자동 진행·속도 조절 없음)
+  var dayResolving = false;
+  var pendingGameOver = null;
+  var cutsceneQueue = [];
+  var activeCutscene = null;
+  var lastCutscene = null;
+  var activeDialogue = null;
+  var motionPref = false;
+  var reducedMotion = false;
+  var devShared = null;
+  var devExpansion = null;
+  // 0.2.4 FPS 자동 가드 — 프레임이 느리면 구름→연기→나무 흔들림·파티클→그림자 해상도 순으로 단계적 비활성화
+  var smokeEnabled = true;
+  var swayEnabled = true;
+  var particlesEnabled = true;
+  var quality = {
+    level: 0, avgFrameMs: 0, windows: 0, slowWindows: 0, warmup: 18,
+    winMs: 0, winFrames: 0, frameWindow: 20, degradeMs: 48, autoSample: true, history: []
+  };
 
   // Three.js 인스턴스
   var canvas = document.getElementById('scene');
@@ -312,7 +438,8 @@
     { x: 2.6, z: -0.8, d: 1 },   // 성 앞 오른쪽
     { x: -1.5, z: 0.7, d: 1 },   // 안뜰 왼쪽
     { x: 1.2, z: 0.5, d: 1 },    // 안뜰 오른쪽
-    { x: 0.3, z: 1.6, d: 1 },    // 안뜰 한가운데
+    { x: -0.45, z: 0.95, d: 1 }, // 안뜰 한가운데 (D5 분수 자리 확보)
+    { x: 0.3, z: 1.6, d: 1 },
     { x: -1.1, z: 2.8, d: 1 },   // 앞 초원 왼쪽
     { x: 2.2, z: 2.0, d: 1 },    // 나무 옆 초원
     { x: -3.1, z: 0.2, d: 1 },   // 집 옆 길
@@ -365,6 +492,12 @@
       el.style.display = 'none';
       var idx = activeOverlays.indexOf(id);
       if (idx !== -1) activeOverlays.splice(idx, 1);
+      if (id === 'modal-summary' && G && G.pendingSummary) {
+        // 요약 확인 완료 — pendingSummary를 비우고 저장한다 (다시 열어도 재적용 없음)
+        G.pendingSummary = null;
+        saveGame();
+        lastDirty = true;
+      }
     }
   }
 
@@ -433,6 +566,93 @@
     } catch (e) {}
   }
 
+  function nextSeq(g) {
+    g.seq = (g.seq || 0) + 1;
+    return g.seq;
+  }
+
+  function populationOf(g) {
+    if (!g || !g.metrics) return 0;
+    return Math.round(60 * (g.D || 1) + g.metrics.mood * 1.2 + g.metrics.fame * 0.5);
+  }
+
+  // 0.2.4 '오늘의 왕명' — D1~D3은 매일 3개 체크리스트, D4+는 선택 과제 1개로 접힌다
+  function makeDailyGoals(g) {
+    var d = g.day;
+    if (d <= 3) {
+      var items;
+      if (d === 1) {
+        items = [
+          { id: 'talk', text: '주민 1명과 대화하기' },
+          { id: 'envoy', text: '이웃 왕국에 사절 파견하기' },
+          { id: 'endday', text: '하루 마감으로 하루 보내기' }
+        ];
+      } else if (d === 2) {
+        items = [
+          { id: 'talk', text: '주민 1명과 대화하기' },
+          { id: 'diplo', text: '사절 또는 행군 보내기' },
+          { id: 'tax', text: '세율 조정 또는 안건 처리하기' }
+        ];
+      } else {
+        items = [
+          { id: 'talk', text: '주민 1명과 대화하기' },
+          { id: 'dev', text: '발전 사업 또는 외교 행동하기' },
+          { id: 'endday', text: '하루 마감으로 하루 보내기' }
+        ];
+      }
+      return {
+        day: d, mode: 'checklist',
+        items: items.map(function (it) { return { id: it.id, text: it.text, done: false }; })
+      };
+    }
+    var pool = [
+      { id: 'talk', text: '주민 1명과 대화하기' },
+      { id: 'envoy', text: '사절 파견하기' },
+      { id: 'tax', text: '세율 조정 또는 안건 처리하기' },
+      { id: 'diplo_view', text: '외교·전쟁 화면 확인하기' }
+    ];
+    var pick = pool[(d + (g.D || 1)) % pool.length];
+    return { day: d, mode: 'optional', items: [{ id: pick.id, text: pick.text, done: false, optional: true }] };
+  }
+
+  function markGoal(g, id) {
+    if (!g || !g.goals || g.goals.day !== g.day) return;
+    var changed = false;
+    for (var i = 0; i < g.goals.items.length; i++) {
+      if (g.goals.items[i].id === id && !g.goals.items[i].done) {
+        g.goals.items[i].done = true;
+        changed = true;
+      }
+    }
+    if (changed) { lastDirty = true; saveGame(); }
+    renderRoyalGoals();
+  }
+
+  function summarizeGoals(goals) {
+    if (!goals || !goals.items) return null;
+    var done = 0;
+    for (var i = 0; i < goals.items.length; i++) if (goals.items[i].done) done++;
+    return { day: goals.day, mode: goals.mode, done: done, total: goals.items.length, allDone: done === goals.items.length };
+  }
+
+  function migrateState(g) {
+    if (!g) return g;
+    if (!Array.isArray(g.envoys)) g.envoys = [];
+    if (!Array.isArray(g.marches)) g.marches = [];
+    if (!Array.isArray(g.counterOffers)) g.counterOffers = [];
+    if (typeof g.seq !== 'number') g.seq = 0;
+    if (typeof g.lastResolvedDay !== 'number') g.lastResolvedDay = g.day - 1;
+    if (g.pendingSummary === undefined) g.pendingSummary = null;
+    if (Array.isArray(g.neighbors)) {
+      for (var i = 0; i < g.neighbors.length; i++) {
+        var n = g.neighbors[i];
+        if (!n.dist || n.dist < 2 || n.dist > 5) n.dist = NEIGHBOR_DIST[n.id] || 3;
+      }
+    }
+    if (!g.goals || g.goals.day !== g.day) g.goals = makeDailyGoals(g);
+    return g;
+  }
+
   // 기본 왕국 초기 생성
   function createNewGame(raceKey, kingName) {
     var raceObj = null;
@@ -479,15 +699,23 @@
         { key: 'interior', name: '내정건축부', head: null }
       ],
       neighbors: [
-        { id: 1, name: '카라반 상국', type: '교역', troop: 280, rel: 25 },
-        { id: 2, name: '철혈 공국', type: '호전', troop: 420, rel: -10 },
-        { id: 3, name: '에메랄드 숲', type: '중립', troop: 210, rel: 10 }
+        { id: 1, name: '카라반 상국', type: '교역', troop: 280, rel: 25, dist: 3 },
+        { id: 2, name: '철혈 공국', type: '호전', troop: 420, rel: -10, dist: 5 },
+        { id: 3, name: '에메랄드 숲', type: '중립', troop: 210, rel: 10, dist: 2 }
       ],
+      envoys: [],
+      marches: [],
+      counterOffers: [],
+      seq: 0,
+      lastResolvedDay: 0,
+      pendingSummary: null,
+      goals: null,
       pendingAgendas: [],
       log: [],
       isOver: false
     };
     generateDailyAgendas(g);
+    g.goals = makeDailyGoals(g);
     return g;
   }
 
@@ -598,20 +826,93 @@
     g.pendingAgendas = pool.slice(0, count);
   }
 
-  // 일일 턴 정산 함수 (dailyTick)
-  function dailyTick(daysToRun) {
+  // 일일 턴 정산 함수 (dailyTick) — 하루 마감 1회 = executeOneDay 정확히 1회 (멱등)
+  function dailyTick(daysToRun, opts) {
+    if (!G || G.isOver || dayResolving) return null;
+    dayResolving = true;
+    pendingGameOver = null;
     var count = daysToRun || 1;
+    var rep = null;
     for (var step = 0; step < count; step++) {
       if (G.isOver) break;
-      executeOneDay();
+      rep = executeOneDay();
     }
+    dayResolving = false;
     lastDirty = true;
     saveGame();
     updateVillageView();
+    renderHUD();
+    if (!opts || !opts.silent) presentDayEnd(rep);
+    return rep;
+  }
+
+  function finalizeDayReport(g, report, snapBefore) {
+    normalizeMetrics(g);
+    report.nextDay = g.day;
+    report.delta = {
+      gold: Math.round(g.metrics.gold - snapBefore.gold),
+      food: Math.round(g.metrics.food - snapBefore.food),
+      mood: Math.round(g.metrics.mood - snapBefore.mood),
+      troop: Math.round(g.metrics.troop - snapBefore.troop),
+      fame: Math.round(g.metrics.fame - snapBefore.fame),
+      threat: Math.round((g.threat - snapBefore.threat) * 10) / 10,
+      pop: populationOf(g) - snapBefore.pop
+    };
+    report.neighbors = [];
+    for (var i = 0; i < g.neighbors.length; i++) {
+      report.neighbors.push({
+        id: g.neighbors[i].id, name: g.neighbors[i].name, rel: g.neighbors[i].rel,
+        delta: Math.round((g.neighbors[i].rel - snapBefore.rel[i]) * 10) / 10
+      });
+    }
+    if (g.isOver) report.nextPreview = '왕국이 멸망했습니다 — 새 시대로 다시 시작합니다.';
+    else report.nextPreview = buildNextDayPreview(g);
+    return report;
+  }
+
+  function buildNextDayPreview(g) {
+    var items = [];
+    var i;
+    for (i = 0; i < (g.envoys || []).length; i++) {
+      if (g.envoys[i].daysLeft === 1) items.push(neighborName(g.envoys[i].neighborId) + ' ' + (g.envoys[i].kind === 'alliance' ? '동맹' : '교역') + ' 사절 도착');
+    }
+    for (i = 0; i < (g.marches || []).length; i++) {
+      if (g.marches[i].daysLeft === 1) items.push(neighborName(g.marches[i].neighborId) + ' 행군 도착 — 전투');
+    }
+    if (g.inAlert) items.push('침공 경보 D-' + g.inAlert.daysLeft);
+    if (g.counterOffers && g.counterOffers.length) items.push('역제안 ' + g.counterOffers.length + '건 대기');
+    var nextQuarter = Math.floor(g.day / 28) + 1;
+    if (nextQuarter !== g.quarter) items.push('분기 결산');
+    if (!items.length) return '내일: 조용한 하루 — 세율·발전·외교를 점검하세요';
+    return '내일: ' + items.join(' · ');
   }
 
   function executeOneDay() {
     var g = G;
+    var oldDay = g.day;
+    var snapBefore = {
+      gold: g.metrics.gold, food: g.metrics.food, mood: g.metrics.mood, troop: g.metrics.troop,
+      fame: g.metrics.fame, threat: g.threat, pop: populationOf(g), rel: []
+    };
+    for (var r = 0; r < g.neighbors.length; r++) snapBefore.rel.push(g.neighbors[r].rel);
+    var prevGoals = g.goals ? JSON.parse(JSON.stringify(g.goals)) : null;
+
+    var report = {
+      id: 'sum-D' + oldDay + '-' + (g.seq || 0),
+      resolvedDay: oldDay,
+      nextDay: oldDay + 1,
+      income: { tax: 0, upkeep: 0, net: 0 },
+      delta: null,
+      neighbors: [],
+      events: [],
+      cutscenes: [],
+      counterOffers: [],
+      alert: null,
+      quarter: null,
+      goals: summarizeGoals(prevGoals),
+      nextPreview: ''
+    };
+
     var D = g.D;
     var race = g.race;
     var PROTECT = BAL.protection;
@@ -640,6 +941,7 @@
     if (g.band === 2) upkeep = Math.round(upkeep * 1.10);
     if (g.band === 3) upkeep = Math.round(upkeep * 1.25);
     g.metrics.gold -= upkeep;
+    report.income = { tax: taxGold, upkeep: upkeep, net: taxGold - upkeep };
 
     // 3. 식량 수급
     var intDept = null;
@@ -686,7 +988,7 @@
         g.bankruptDays += 1;
         if (g.bankruptDays >= 7 || g.metrics.gold <= -200) {
           triggerGameOver('국고 파산', '7일 연속 재정 고갈 및 부채 누적으로 국정이 완전히 마비되었습니다.');
-          return;
+          return finalizeDayReport(g, report, snapBefore);
         }
       }
     } else {
@@ -701,33 +1003,126 @@
         var riotTroopLost = Math.round(g.metrics.troop * 0.15);
         g.metrics.troop = clamp(g.metrics.troop - riotTroopLost, 0, 3000);
         g.metrics.mood = 15;
+        report.events.push({ type: 'riot', text: '🔥 보호 기간 소요 사태 — 금고 ' + riotGoldLost + '·병력 ' + riotTroopLost + ' 손실, 민심 15 회복' });
         toast('🔥 보호 기간 소요 사태 — 금고 ' + riotGoldLost + '·병력 ' + riotTroopLost + ' 손실, 민심 15 회복');
       } else {
         var rebelPower = Math.round(g.metrics.troop * 0.9 + 50);
         var defense = calcDefensePower(g, false);
         if (defense < rebelPower) {
           triggerGameOver('성내 시민·군부 반란', '폭정에 신음하던 백성과 부서장이 성문을 부수고 옥좌를 뒤엎었습니다.');
-          return;
+          return finalizeDayReport(g, report, snapBefore);
         } else {
           g.metrics.troop = clamp(g.metrics.troop - Math.round(rebelPower * 0.4), 0, 3000);
           g.metrics.mood = 20;
+          report.events.push({ type: 'rebellion', text: '⚔️ 반란을 가까스로 진압했으나 군사의 피해가 컸습니다.' });
           toast('반란을 가까스로 진압했으나 군사의 피해가 컸습니다.');
         }
       }
     }
 
-    // 7. 침공 카운트다운 진행
+    // 7. 침공 경보 카운트다운 + 방어 전투 (충돌 규칙 R1: 방어가 항상 먼저)
     if (g.inAlert && g.invader) {
       g.inAlert.daysLeft -= 1;
       if (g.inAlert.daysLeft <= 0) {
-        executeInvasionBattle(g.invader);
+        var invRes = resolveInvasionBattle(g.invader);
+        report.events.push({
+          type: 'battle', side: 'defense',
+          text: '🛡️ ' + (invRes.win ? '방어 성공!' : (invRes.fallen ? '수도 함락' : '고전 끝에 적 격퇴')) +
+            ' — 수비 ' + invRes.myDefense + (invRes.allySupport ? ' (동맹군 지원 +30%)' : '') +
+            ' vs 공격 ' + invRes.enemyAttack + ' · 아군 손실 ' + invRes.troopLoss + '명'
+        });
+        report.cutscenes.push({
+          type: 'battle', side: 'defense',
+          outcome: invRes.fallen ? 'fallen' : (invRes.win ? 'win' : 'hold'),
+          title: invRes.fallen ? '수도 함락' : (invRes.win ? '방어 성공!' : '간신히 적 격퇴'),
+          subtitle: invRes.invaderName + ' 침공 · 수비 ' + invRes.myDefense + ' vs 공격 ' + invRes.enemyAttack
+        });
         g.inAlert = null;
         g.invader = null;
-        if (g.isOver) return;
+        if (invRes.fallen) {
+          triggerGameOver('수도 함락', J(invRes.invaderName, '의') + ' 대군에 성벽이 무너지고 수도가 함락되었습니다.');
+          return finalizeDayReport(g, report, snapBefore);
+        }
       }
     }
 
-    // 8. 날짜 전진
+    // 8. 출정 행군 카운트다운 + 원정 전투 (방어 생존 후, 생성 순서대로)
+    if (g.marches && g.marches.length) {
+      var remainMarches = [];
+      for (var mi = 0; mi < g.marches.length; mi++) {
+        var march = g.marches[mi];
+        var mn = null;
+        for (var mj = 0; mj < g.neighbors.length; mj++) if (g.neighbors[mj].id === march.neighborId) mn = g.neighbors[mj];
+        if (!mn) continue;
+        march.daysLeft -= 1;
+        if (march.daysLeft > 0) { remainMarches.push(march); continue; }
+        var offRes = resolveOffensiveWar(mn);
+        report.events.push({
+          type: 'battle', side: 'offense',
+          text: '⚔️ ' + mn.name + ' 원정 ' + (offRes.win ? '대승!' : '패전 및 퇴각') +
+            ' — 아군 공격력 ' + offRes.myAtk + ' vs 적군 방어력 ' + offRes.enemyDef + ' · 아군 손실 ' + offRes.myLoss + '명' +
+            (offRes.win ? ' · 전리품: 금고 +' + offRes.lootGold + ', 식량 +' + offRes.lootFood + ', 명성 +8' : '')
+        });
+        report.cutscenes.push({
+          type: 'battle', side: 'offense',
+          outcome: offRes.win ? 'win' : 'lose',
+          title: offRes.win ? '원정 대승!' : '패전 및 퇴각',
+          subtitle: mn.name + ' 원정 · 공격 ' + offRes.myAtk + ' vs 방어 ' + offRes.enemyDef
+        });
+      }
+      g.marches = remainMarches;
+    }
+
+    // 9. 사절 카운트다운 + 응답 (충돌 규칙 R3: 방어 전투 이후 처리 — 같은 날 동맹은 소급 적용 없음)
+    if (g.envoys && g.envoys.length) {
+      var remainEnvoys = [];
+      for (var ei = 0; ei < g.envoys.length; ei++) {
+        var envoy = g.envoys[ei];
+        var en = null;
+        for (var ej = 0; ej < g.neighbors.length; ej++) if (g.neighbors[ej].id === envoy.neighborId) en = g.neighbors[ej];
+        if (!en) continue;
+        envoy.daysLeft -= 1;
+        if (envoy.daysLeft > 0) { remainEnvoys.push(envoy); continue; }
+        if (en.isAlly && envoy.kind === 'alliance') {
+          report.events.push({ type: 'envoy', response: '귀환', neighborId: en.id, kind: envoy.kind,
+            text: '🕊️ ' + J(en.name, '과/와') + ' 이미 동맹 관계로 사절이 그대로 돌아왔습니다.' });
+          continue;
+        }
+        var op = envoyOpinion(g, en, envoy.kind);
+        if (op.response === '수락') {
+          if (envoy.kind === 'alliance') {
+            en.isAlly = true;
+            en.rel = clamp(en.rel + 12, -100, 100);
+            g.metrics.fame = clamp(g.metrics.fame + 2, 0, 100);
+            report.events.push({ type: 'envoy', response: '수락', neighborId: en.id, kind: envoy.kind,
+              text: '🤝 ' + J(en.name, '과/와') + ' 동맹 체결! (명성 +2, 관계 +12)' });
+            report.cutscenes.push({ type: 'alliance', title: '동맹 체결', subtitle: J(en.name, '과/와') + ' 군사동맹 수락' });
+          } else {
+            var tGain = en.type === '교역' ? 55 : (en.type === '호전' ? 30 : 42);
+            if (race === 'dwarf') tGain = Math.round(tGain * 0.8);
+            if (g.band === 0) tGain = Math.round(tGain * 1.1);
+            g.metrics.food += tGain;
+            en.rel = clamp(en.rel + 6, -100, 100);
+            g.metrics.fame = clamp(g.metrics.fame + 1, 0, 100);
+            report.events.push({ type: 'envoy', response: '수락', neighborId: en.id, kind: envoy.kind,
+              text: '🕊️ ' + J(en.name, '과/와') + ' 교역 성사! 식량 +' + tGain + ', 관계 +6' });
+          }
+        } else if (op.response === '거절') {
+          en.rel = clamp(en.rel - 3, -100, 100);
+          report.events.push({ type: 'envoy', response: '거절', neighborId: en.id, kind: envoy.kind,
+            text: '🙅 ' + J(en.name, '이/가') + ' 제안을 거절했습니다. (관계 -3)' });
+        } else {
+          var offer = buildCounterOffer(g, en, envoy.kind);
+          g.counterOffers.push(offer);
+          report.counterOffers.push(offer.id);
+          report.events.push({ type: 'counter', response: '역제안', neighborId: en.id, kind: envoy.kind, offerId: offer.id,
+            text: '📨 ' + en.name + ' 역제안: ' + offer.terms.text });
+        }
+      }
+      g.envoys = remainEnvoys;
+    }
+
+    // 10. 날짜 전진
     g.day += 1;
     g.week = Math.floor((g.day - 1) / 7) + 1;
     var newQuarter = Math.floor((g.day - 1) / 28) + 1;
@@ -748,23 +1143,30 @@
 
     updateScaleBand(g);
 
+    // 10. 새 침공 경보 판정 (보호 중에는 발생하지 않음)
     if (!isProtected && !g.inAlert) {
       var invChance = 0;
       if (g.threat >= 60) invChance = (g.threat - 30) / 300;
       else if (g.threat >= 30) invChance = (g.threat - 30) / 450;
       if (Math.random() < invChance) {
-        triggerInvasionAlert();
+        triggerInvasionAlert(true, report);
       }
     }
 
+    // 11. 분기 결산
     if (newQuarter !== g.quarter) {
       g.quarter = newQuarter;
-      onQuarterEnd();
+      onQuarterEnd(g, report);
     }
 
+    // 12. 마무리
     g.actionLeft = 3;
     generateDailyAgendas(g);
-    normalizeMetrics(g);
+    g.goals = makeDailyGoals(g);
+    g.lastResolvedDay = oldDay;
+    finalizeDayReport(g, report, snapBefore);
+    if (!g.isOver) g.pendingSummary = report;
+    return report;
   }
 
   // 성벽·도시 발전도(D) 방어 보정: D1 0% → D10 +36%
@@ -792,38 +1194,47 @@
     return Math.round(base * (isCoalition ? 1.35 : 1.0));
   }
 
-  function triggerInvasionAlert() {
+  function triggerInvasionAlert(defer, report) {
     var g = G;
     var target = g.neighbors[1];
     var isCoalition = g.threat >= 60 && Math.random() < 0.5;
     var invPower = calcInvaderPower(g, target, isCoalition);
     g.inAlert = { daysLeft: 3, isCoalition: isCoalition, power: invPower };
     g.invader = target;
-
-    showEventModal(
-      '🚨 국경 비상 경보!',
-      '<div class="warn-box"><b>' + (isCoalition ? '이웃 왕국 연합군' : J(target.name, '의') + ' 원정대') +
+    var title = '🚨 국경 비상 경보!';
+    var html = '<div class="warn-box"><b>' + (isCoalition ? '이웃 왕국 연합군' : J(target.name, '의') + ' 원정대') +
       '</b>이 국경을 침범하여 수도로 진격 중입니다! (예상 병력: ' + invPower + '명)<br>' +
-      '수도 도달까지 <b>3일</b> 남았습니다. 방어 준비를 서두르십시오!</div>',
-      [
-        { text: '국경 방어 태세 돌입', action: function () { closeOverlay('modal-event'); } },
-        { text: '금고 100을 보내 회유 시도', action: function () {
-          if (g.metrics.gold >= 100) {
-            g.metrics.gold -= 100;
-            g.inAlert.power = Math.round(g.inAlert.power * 0.7);
-            toast('적 지휘관에게 뇌물을 주어 공세가 누그러졌습니다.');
-          } else {
-            toast('금고가 부족합니다.');
-          }
-          closeOverlay('modal-event');
-        } }
-      ]
-    );
+      '수도 도달까지 <b>3일</b> 남았습니다. 방어 준비를 서두르십시오!</div>';
+    if (defer) {
+      if (report) {
+        report.alert = { isCoalition: isCoalition, power: invPower, invaderName: target.name, title: title, html: html, bribed: false };
+        report.events.push({
+          type: 'alert',
+          text: '🚨 ' + (isCoalition ? '이웃 왕국 연합군' : target.name + ' 원정대') + ' 침공 경보 — 3일 뒤 수도 도착 (예상 병력 ' + invPower + '명)'
+        });
+      }
+      return;
+    }
+    showEventModal(title, html, [
+      { text: '국경 방어 태세 돌입', action: function () { closeOverlay('modal-event'); } },
+      { text: '금고 100을 보내 회유 시도', action: function () { bribeInvader(); closeOverlay('modal-event'); } }
+    ]);
   }
 
-  function executeInvasionBattle(invader) {
+  function bribeInvader() {
     var g = G;
-    var enemyAttack = g.inAlert.power || 200;
+    if (!g || !g.inAlert) return false;
+    if (g.metrics.gold < 100) { toast('금고가 부족합니다.'); return false; }
+    g.metrics.gold -= 100;
+    g.inAlert.power = Math.round(g.inAlert.power * 0.7);
+    toast('적 지휘관에게 뇌물을 주어 공세가 누그러졌습니다.');
+    return true;
+  }
+
+  // 방어 전투 — 결과만 반환하고 모달은 하루 마감 요약/컷신이 담당한다
+  function resolveInvasionBattle(invader) {
+    var g = G;
+    var enemyAttack = (g.inAlert && g.inAlert.power) || 200;
 
     var allySupport = false;
     for (var i = 0; i < g.neighbors.length; i++) {
@@ -839,24 +1250,39 @@
     g.metrics.troop = clamp(g.metrics.troop - troopLoss, 0, 3000);
     g.threat = clamp(g.threat - 20, 0, 100);
 
-    if (fallen) {
-      triggerGameOver('수도 함락', J(invader.name, '의') + ' 대군에 성벽이 무너지고 수도가 함락되었습니다.');
-      return;
-    }
-
-    var report = '<p><b>' + (win ? '🛡️ 방어 성공!' : '⚠️ 고전 끝에 적 격퇴') + '</b></p>' +
-      '<p>우리 수비력: ' + myDefense + (allySupport ? ' (동맹군 지원 +30%)' : '') +
-      (g.D > 1 ? ' (성벽 보정 +' + Math.round((developmentDefenseMult(g) - 1) * 100) + '%)' : '') + '<br>' +
-      '적 공격력: ' + enemyAttack + '<br>' +
-      '아군 손실: ' + troopLoss + '명</p>';
-
-    showEventModal('전투 결과 보고', report, [
-      { text: '확인', action: function () { closeOverlay('modal-event'); } }
-    ]);
+    return {
+      win: win, fallen: fallen, troopLoss: troopLoss, myDefense: myDefense, enemyAttack: enemyAttack,
+      allySupport: allySupport, invaderName: invader ? invader.name : '침공군'
+    };
   }
 
-  function onQuarterEnd() {
+  // 원정 전투 — 결과만 반환
+  function resolveOffensiveWar(enemy) {
     var g = G;
+    var myAtk = Math.round(g.metrics.troop * (1 + (g.warPower || 0)));
+    if (g.race === 'dragonkin') myAtk = Math.round(myAtk * 1.4);
+    var enemyDef = enemy.troop;
+
+    var ratio = myAtk / Math.max(enemyDef, 1);
+    var win = ratio >= 1.0;
+    var myLoss = Math.round(g.metrics.troop * clamp(0.25 / Math.max(ratio, 0.5), 0.1, 0.6));
+    g.metrics.troop = clamp(g.metrics.troop - myLoss, 0, 3000);
+    enemy.rel = -100;
+
+    var result = { win: win, myAtk: myAtk, enemyDef: enemyDef, myLoss: myLoss, lootGold: 0, lootFood: 0 };
+    if (win) {
+      var lootGold = 60 * g.D;
+      var lootFood = 80 * g.D;
+      g.metrics.gold += lootGold;
+      g.metrics.food += lootFood;
+      g.metrics.fame = clamp(g.metrics.fame + 8, 0, 100);
+      result.lootGold = lootGold;
+      result.lootFood = lootFood;
+    }
+    return result;
+  }
+
+  function onQuarterEnd(g, report) {
     g.threat = clamp(g.threat + 1.5 + (0.3 * g.D), 0, 100);
 
     // 신규 보호(4분기) 종료 보정 — 해제 직후 즉사 방지
@@ -899,44 +1325,50 @@
         loyalty: Math.floor(Math.random() * 25) + 65
       });
     }
+    var prevHead = targetDept.head ? (targetDept.head.name + ' (충성 ' + targetDept.head.loyalty + ')') : '공석(-40% 산출 저하)';
+    report.quarter = {
+      deptKey: targetDept.key,
+      deptName: targetDept.name,
+      prevHead: prevHead,
+      candidates: candidates,
+      protectEndHtml: protectEndHtml,
+      hired: false
+    };
+  }
 
-    var body = protectEndHtml + '<p><b>제' + g.quarter + '분기 정기 인사 결산</b></p>' +
-      '<p>대상 부서: <b style="color:#ffe08a;">' + targetDept.name + '</b><br>' +
-      '현재 부서장: ' + (targetDept.head ? (targetDept.head.name + ' (충성 ' + targetDept.head.loyalty + ')') : '공석(-40% 산출 저하)') + '</p>' +
-      '<div class="card-grid">';
-
-    for (var k = 0; k < candidates.length; k++) {
-      var cand = candidates[k];
-      body += '<div class="item-card">' +
-        '<b>' + cand.name + '</b> (성향: ' + cand.trait + ' · 능력 ' + cand.skill + '성 · 충성 ' + cand.loyalty + ')<br>' +
-        '<button class="btn-sub primary" style="margin-top:6px;" id="btn-cand-' + k + '">이 후보 임명</button>' +
-        '</div>';
-    }
-    body += '</div>';
-
-    showEventModal('🏛️ 분기 인사 사령', body, [
-      { text: '현재 체제 유지', action: function () { closeOverlay('modal-event'); } }
+  function showGameOverModal(modal) {
+    showEventModal(modal.title, modal.body, [
+      { text: '새 시대 열기 (새 종족 시작)', action: function () {
+        closeOverlay('modal-event');
+        localStorage.removeItem(SAVE_KEY);
+        localStorage.removeItem(SAVE_TMP);
+        localStorage.removeItem(SAVE_BAK);
+        retryUsed = false;
+        document.getElementById('input-king-name').value = '이름 없는 왕';
+        G = null;
+        closeVillagerDialogue();
+        setupStartModal();
+        openOverlay('modal-start');
+        lastDirty = true;
+      } }
     ]);
-
-    setTimeout(function () {
-      for (var idx = 0; idx < candidates.length; idx++) {
-        (function (cData) {
-          var b = document.getElementById('btn-cand-' + idx);
-          if (b) {
-            b.onclick = function () {
-              targetDept.head = cData;
-              toast(J(targetDept.name, '의') + ' 부서장으로 ' + J(cData.name, '을/를') + ' 임명했습니다.');
-              closeOverlay('modal-event');
-              lastDirty = true;
-            };
-          }
-        })(candidates[idx]);
-      }
-    }, 50);
   }
 
   function triggerGameOver(reasonTitle, reasonDesc) {
     G.isOver = true;
+    // 충돌 규칙 R5: 멸망 시 진행 중 사절·행군·역제안을 전부 정리
+    var cE = (G.envoys || []).length;
+    var cM = (G.marches || []).length;
+    var cO = (G.counterOffers || []).length;
+    var cancelNote = '';
+    if (cE + cM + cO > 0) {
+      cancelNote = '<p style="font-size:11px; color:#ffc9a8;">진행 중이던 사절 ' + cE + '건 · 행군 ' + cM + '건 · 역제안 ' + cO + '건은 모두 취소되었습니다.</p>';
+    }
+    G.envoys = [];
+    G.marches = [];
+    G.counterOffers = [];
+    G.pendingSummary = null;
+
     var surviveDays = G.day;
     var q = G.quarter;
     var title = q + '분기를 버틴 자';
@@ -960,22 +1392,15 @@
     var body = '<div class="warn-box"><b>' + reasonTitle + '</b><br>' + reasonDesc + '</div>' +
       '<p>통치 기간: <b>D+' + surviveDays + '일 (' + q + '분기)</b><br>' +
       '부여된 칭호: <b style="color:#ffe699;">' + title + '</b><br>' +
-      '최종 명성: ' + G.metrics.fame + '점</p>' +
+      '최종 명성: ' + G.metrics.fame + '점</p>' + cancelNote +
       '<p>왕국은 역사 속에 묻히며 새로운 종족으로 부흥을 꾀해야 합니다.</p>';
 
-    showEventModal('💀 왕국의 멸망', body, [
-      { text: '새 시대 열기 (새 종족 시작)', action: function () {
-        closeOverlay('modal-event');
-        localStorage.removeItem(SAVE_KEY);
-        localStorage.removeItem(SAVE_TMP);
-        localStorage.removeItem(SAVE_BAK);
-        retryUsed = false;
-        document.getElementById('input-king-name').value = '이름 없는 왕';
-        G = null;
-        setupStartModal();
-        openOverlay('modal-start');
-      } }
-    ]);
+    var modal = { title: '💀 왕국의 멸망', body: body };
+    if (dayResolving) {
+      pendingGameOver = modal;
+    } else {
+      showGameOverModal(modal);
+    }
   }
 
   function showEventModal(title, htmlBody, buttons) {
@@ -1019,6 +1444,8 @@
     var ab = document.getElementById('agenda-badge');
     ab.textContent = aCount > 0 ? '(' + aCount + ')' : '';
     ab.style.color = aCount > 0 ? '#ffd678' : '#8899b0';
+    renderTimelineBadge();
+    renderRoyalGoals();
   }
 
   function setupStartModal() {
@@ -1168,6 +1595,8 @@
           if (agenda && agenda.yes) agenda.yes(G);
           toast('안건을 승인했습니다.');
           normalizeMetrics(G);
+          markGoal(G, 'tax');
+          saveGame();
           lastDirty = true;
           renderAgendaModal();
         };
@@ -1181,6 +1610,8 @@
             }
           }
           toast('안건을 반려했습니다.');
+          markGoal(G, 'tax');
+          saveGame();
           lastDirty = true;
           renderAgendaModal();
         };
@@ -1202,6 +1633,8 @@
         card.onclick = function () {
           G.tax = tKey;
           toast('세율을 [' + J(BAL.tax[tKey].name, '으로/로') + '] 설정했습니다.');
+          markGoal(G, 'tax');
+          saveGame();
           closeOverlay('modal-tax');
           lastDirty = true;
         };
@@ -1224,100 +1657,220 @@
       list.appendChild(card);
     }
   }
+  function neighborName(id) {
+    if (!G) return '';
+    for (var i = 0; i < G.neighbors.length; i++) if (G.neighbors[i].id === id) return G.neighbors[i].name;
+    return '';
+  }
+
+  // 0.2.4 — 사절 응답 의견: 관계(우애) + 병력 비(군사력) + 위협도 + 왕국 성향
+  function envoyOpinion(g, n, kind) {
+    var relScore = n.rel * 0.6;
+    var ratio = g.metrics.troop / Math.max(n.troop, 1);
+    var powerScore = 0;
+    if (kind === 'alliance') {
+      powerScore = clamp((ratio - 0.6) * 18, -14, 14);
+      if (n.type === '호전') powerScore *= 1.4;
+      else if (n.type === '교역') { powerScore *= 0.6; relScore -= 8; }
+      else relScore += 4;
+    } else {
+      powerScore = clamp((ratio - 0.5) * 8, -6, 6);
+      if (n.type === '교역') relScore += 18;
+      else if (n.type === '호전') relScore -= 10;
+      else relScore += 2;
+    }
+    var threatPenalty = -clamp((g.threat - 25) * 0.35, 0, 14);
+    if (n.type === '호전') threatPenalty *= 0.5;
+    var score = Math.round(relScore + powerScore + threatPenalty);
+    var response = score >= 30 ? '수락' : (score >= 5 ? '역제안' : '거절');
+    return {
+      score: score, response: response,
+      components: { rel: Math.round(relScore), power: Math.round(powerScore), threat: Math.round(threatPenalty), personality: n.type }
+    };
+  }
+
+  function buildCounterOffer(g, n, kind) {
+    var terms;
+    if (kind === 'alliance') {
+      if (n.type === '교역') terms = { gold: 40, text: '금고 40을 교역 특혜금으로 내면 동맹을 맺겠다는 역제안입니다.' };
+      else if (n.type === '호전') terms = { gold: 60, text: '금고 60을 공물로 바치면 동맹을 맺겠다는 역제안입니다.' };
+      else terms = { gold: 35, text: '금고 35를 우호 기금으로 내면 동맹을 맺겠다는 역제안입니다.' };
+    } else {
+      if (n.type === '교역') terms = { gold: 15, foodGain: 80, text: '금고 15를 보태면 식량 80을 교역하겠다는 역제안입니다.' };
+      else if (n.type === '호전') terms = { food: 30, foodGain: 45, text: '식량 30을 공물로 보내면 교역하겠다는 역제안입니다.' };
+      else terms = { gold: 10, foodGain: 55, text: '금고 10을 보태면 식량 55를 교역하겠다는 역제안입니다.' };
+    }
+    return { id: nextSeq(g), neighborId: n.id, kind: kind, terms: terms, createdDay: g.day };
+  }
+
+  function sendEnvoy(neighbor, kind) {
+    if (!G || G.isOver) return;
+    if (G.actionLeft <= 0) { toast('행동력이 부족합니다.'); return; }
+    if (kind === 'alliance' && neighbor.isAlly) { toast('이미 동맹 관계입니다.'); return; }
+    for (var i = 0; i < G.envoys.length; i++) {
+      var e = G.envoys[i];
+      if (e.neighborId === neighbor.id && e.kind === kind) {
+        toast('이미 이 왕국에 같은 사절이 이동 중입니다. (D-' + e.daysLeft + ')');
+        return;
+      }
+    }
+    G.actionLeft -= 1;
+    G.envoys.push({
+      id: nextSeq(G), kind: kind, neighborId: neighbor.id,
+      daysLeft: neighbor.dist, totalDays: neighbor.dist, departDay: G.day
+    });
+    markGoal(G, 'envoy');
+    markGoal(G, 'diplo');
+    markGoal(G, 'dev');
+    toast('🕊️ ' + J(neighbor.name, '으로/로') + ' ' + (kind === 'alliance' ? '동맹' : '교역') + ' 사절 출발 — ' + neighbor.dist + '일 뒤 도착');
+    normalizeMetrics(G);
+    lastDirty = true;
+    saveGame();
+    if (activeOverlays.indexOf('modal-diplo') !== -1) renderDiploModal();
+    renderHUD();
+  }
+
+  function sendMarch(neighbor) {
+    if (!G || G.isOver) return;
+    if (G.actionLeft <= 0) { toast('행동력이 부족합니다.'); return; }
+    if (neighbor.isAlly) { toast('동맹국에는 전쟁을 선포할 수 없습니다.'); return; }
+    for (var i = 0; i < G.marches.length; i++) {
+      if (G.marches[i].neighborId === neighbor.id) {
+        toast('이미 이 왕국으로 행군 중입니다. (D-' + G.marches[i].daysLeft + ')');
+        return;
+      }
+    }
+    G.actionLeft -= 1;
+    neighbor.rel = -100;
+    G.marches.push({
+      id: nextSeq(G), neighborId: neighbor.id,
+      daysLeft: neighbor.dist, totalDays: neighbor.dist, departDay: G.day
+    });
+    markGoal(G, 'envoy');
+    markGoal(G, 'diplo');
+    markGoal(G, 'dev');
+    toast('⚔️ ' + J(neighbor.name, '으로/로') + ' 행군 시작 — ' + neighbor.dist + '일 뒤 전투');
+    normalizeMetrics(G);
+    lastDirty = true;
+    saveGame();
+    if (activeOverlays.indexOf('modal-diplo') !== -1) renderDiploModal();
+    renderHUD();
+  }
+
+  function acceptCounterOffer(offerId) {
+    if (!G) return;
+    var idx = -1;
+    for (var i = 0; i < G.counterOffers.length; i++) {
+      if (String(G.counterOffers[i].id) === String(offerId)) idx = i;
+    }
+    if (idx === -1) return;
+    var offer = G.counterOffers[idx];
+    var n = null;
+    for (var j = 0; j < G.neighbors.length; j++) if (G.neighbors[j].id === offer.neighborId) n = G.neighbors[j];
+    if (!n) { G.counterOffers.splice(idx, 1); saveGame(); return; }
+    var t = offer.terms;
+    if (t.gold && G.metrics.gold < t.gold) { toast('금고가 부족합니다. (필요: ' + t.gold + ')'); return; }
+    if (t.food && G.metrics.food < t.food) { toast('식량이 부족합니다. (필요: ' + t.food + ')'); return; }
+    if (t.gold) G.metrics.gold -= t.gold;
+    if (t.food) G.metrics.food -= t.food;
+    G.counterOffers.splice(idx, 1);
+    var cutscene = null;
+    if (offer.kind === 'alliance') {
+      n.isAlly = true;
+      n.rel = clamp(n.rel + 10, -100, 100);
+      G.metrics.fame = clamp(G.metrics.fame + 2, 0, 100);
+      toast('🤝 역제안 수락 — ' + J(n.name, '과/와') + ' 동맹 체결!');
+      cutscene = { type: 'alliance', title: '동맹 체결', subtitle: J(n.name, '과/와') + ' 군사동맹 (역제안 수락)' };
+    } else {
+      var gain = t.foodGain || 0;
+      G.metrics.food += gain;
+      n.rel = clamp(n.rel + 8, -100, 100);
+      G.metrics.fame = clamp(G.metrics.fame + 1, 0, 100);
+      toast('🕊️ 역제안 수락 — ' + J(n.name, '과/와') + ' 교역 성사! 식량 +' + gain);
+    }
+    normalizeMetrics(G);
+    saveGame();
+    lastDirty = true;
+    renderHUD();
+    if (activeOverlays.indexOf('modal-summary') !== -1) renderSummaryCard();
+    else if (activeOverlays.indexOf('modal-diplo') !== -1) renderDiploModal();
+    if (cutscene) playCutscene(cutscene, null);
+  }
+
+  function declineCounterOffer(offerId) {
+    if (!G) return;
+    var idx = -1;
+    for (var i = 0; i < G.counterOffers.length; i++) {
+      if (String(G.counterOffers[i].id) === String(offerId)) idx = i;
+    }
+    if (idx === -1) return;
+    var offer = G.counterOffers[idx];
+    G.counterOffers.splice(idx, 1);
+    for (var j = 0; j < G.neighbors.length; j++) {
+      if (G.neighbors[j].id === offer.neighborId) G.neighbors[j].rel = clamp(G.neighbors[j].rel - 2, -100, 100);
+    }
+    toast('역제안을 거절했습니다. (관계 -2)');
+    saveGame();
+    lastDirty = true;
+    renderHUD();
+    if (activeOverlays.indexOf('modal-summary') !== -1) renderSummaryCard();
+    else if (activeOverlays.indexOf('modal-diplo') !== -1) renderDiploModal();
+  }
+
   function renderDiploModal() {
     var list = document.getElementById('diplo-list');
     list.innerHTML = '';
     for (var i = 0; i < G.neighbors.length; i++) {
       var n = G.neighbors[i];
+      var activeEnvoy = null, activeMarch = null;
+      for (var a = 0; a < (G.envoys || []).length; a++) if (G.envoys[a].neighborId === n.id) activeEnvoy = G.envoys[a];
+      for (var b = 0; b < (G.marches || []).length; b++) if (G.marches[b].neighborId === n.id) activeMarch = G.marches[b];
+      var status = '';
+      if (activeEnvoy) status += '<br><span style="color:#9fd0ff;">🕊️ ' + (activeEnvoy.kind === 'alliance' ? '동맹' : '교역') + ' 사절 이동 중 · D-' + activeEnvoy.daysLeft + '</span>';
+      if (activeMarch) status += '<br><span style="color:#ffb0a6;">⚔️ 행군 중 · D-' + activeMarch.daysLeft + '</span>';
       var card = document.createElement('div');
       card.className = 'item-card';
       card.innerHTML = '<b>' + n.name + '</b> (' + n.type + ') · 병력: ' + n.troop + ' · 관계도: <b>' + n.rel + '</b>' +
-        (n.isAlly ? ' <span style="color:#83f5a2;">[동맹국]</span>' : '') + '<br>' +
+        (n.isAlly ? ' <span style="color:#83f5a2;">[동맹국]</span>' : '') +
+        '<br><span style="font-size:11px; color:#9fb8db;">사절·행군 거리: <b>' + n.dist + '일</b></span>' + status +
         '<div class="btn-group">' +
-        '<button class="btn-sub" id="btn-trade-' + i + '">교역 (금30↔식량)</button>' +
-        '<button class="btn-sub" id="btn-ally-' + i + '">동맹 체결</button>' +
-        '<button class="btn-sub danger" id="btn-war-' + i + '">전쟁 선포</button>' +
+        '<button class="btn-sub" id="btn-envoy-ally-' + i + '"' + (n.isAlly ? ' disabled' : '') + '>🕊️ 동맹 사절</button>' +
+        '<button class="btn-sub" id="btn-envoy-trade-' + i + '">🕊️ 교역 사절</button>' +
+        '</div>' +
+        '<div class="btn-group">' +
+        '<button class="btn-sub danger" id="btn-war-' + i + '"' + (n.isAlly || activeMarch ? ' disabled' : '') + '>⚔️ 전쟁 선포 (행군 ' + n.dist + '일)</button>' +
         '</div>';
       list.appendChild(card);
     }
-
+    // 역제안 대기 카드
+    for (var o = 0; o < (G.counterOffers || []).length; o++) {
+      (function (offer) {
+        var card2 = document.createElement('div');
+        card2.className = 'item-card selected';
+        card2.innerHTML = '<b>📨 ' + neighborName(offer.neighborId) + ' 역제안</b><p>' + offer.terms.text + '</p>' +
+          '<div class="btn-group">' +
+          '<button class="btn-sub primary" data-co-accept="' + offer.id + '">수락</button>' +
+          '<button class="btn-sub" data-co-decline="' + offer.id + '">거절</button>' +
+          '</div>';
+        list.appendChild(card2);
+      })(G.counterOffers[o]);
+    }
     for (var j = 0; j < G.neighbors.length; j++) {
       (function (idx) {
         var target = G.neighbors[idx];
-        document.getElementById('btn-trade-' + idx).onclick = function () {
-          if (G.actionLeft <= 0) { toast('행동력이 부족합니다.'); return; }
-          if (G.metrics.gold < 30) { toast('교역 밑천(금고 30)이 부족합니다.'); return; }
-          G.actionLeft -= 1;
-          G.metrics.gold -= 30;
-          var foodGain = target.type === '교역' ? 55 : (target.type === '호전' ? 30 : 42);
-          if (G.race === 'dwarf') foodGain = Math.round(foodGain * 0.8);
-          if (G.band === 0) foodGain = Math.round(foodGain * 1.1); // 언더독 10% 우대
-          G.metrics.food += foodGain;
-          target.rel = clamp(target.rel + 4, -100, 100);
-          G.metrics.fame = clamp(G.metrics.fame + 1, 0, 100);
-          toast(J(target.name, '과/와') + ' 교역하여 식량 ' + foodGain + ' 획득!');
-          normalizeMetrics(G);
-          lastDirty = true;
-        };
-        document.getElementById('btn-ally-' + idx).onclick = function () {
-          if (G.actionLeft <= 0) { toast('행동력이 부족합니다.'); return; }
-          if (target.isAlly) { toast('이미 동맹 관계입니다.'); return; }
-          if (target.rel < 30) { toast('관계도가 30 이상이어야 동맹을 제안할 수 있습니다.'); return; }
-          G.actionLeft -= 1;
-          var chance = 0.55;
-          if (G.band === 0) chance += 0.20; // 언더독 보너스 +20%p
-          if (G.race === 'dragonkin') chance -= 0.30;
-          if (Math.random() < chance) {
-            target.isAlly = true;
-            toast('🤝 ' + J(target.name, '과/와') + ' 군사동맹을 체결했습니다!');
-          } else {
-            target.rel = clamp(target.rel - 20, -100, 100);
-            toast('동맹 제안이 거절되어 관계가 악화되었습니다.');
-          }
-          normalizeMetrics(G);
-          lastDirty = true;
-          renderDiploModal();
-        };
-        document.getElementById('btn-war-' + idx).onclick = function () {
-          if (G.actionLeft <= 0) { toast('행동력이 부족합니다.'); return; }
-          G.actionLeft -= 1;
-          executeOffensiveWar(target);
-          normalizeMetrics(G);
-          lastDirty = true;
-        };
+        document.getElementById('btn-envoy-ally-' + idx).onclick = function () { sendEnvoy(target, 'alliance'); };
+        document.getElementById('btn-envoy-trade-' + idx).onclick = function () { sendEnvoy(target, 'trade'); };
+        document.getElementById('btn-war-' + idx).onclick = function () { sendMarch(target); };
       })(j);
     }
-  }
-
-  // 능동 전쟁 선포 전투
-  function executeOffensiveWar(enemy) {
-    var myAtk = Math.round(G.metrics.troop * (1 + (G.warPower || 0)));
-    if (G.race === 'dragonkin') myAtk = Math.round(myAtk * 1.4);
-    var enemyDef = enemy.troop;
-
-    var ratio = myAtk / Math.max(enemyDef, 1);
-    var win = ratio >= 1.0;
-    var myLoss = Math.round(G.metrics.troop * clamp(0.25 / Math.max(ratio, 0.5), 0.1, 0.6));
-    G.metrics.troop = clamp(G.metrics.troop - myLoss, 0, 3000);
-    enemy.rel = -100;
-
-    var rHtml = '<p><b>' + (win ? '⚔️ 원정 대승!' : '패전 및 퇴각') + '</b></p>' +
-      '<p>아군 공격력: ' + myAtk + ' vs 적군 방어력: ' + enemyDef + '<br>' +
-      '아군 손실: ' + myLoss + '명</p>';
-
-    if (win) {
-      var lootGold = 60 * G.D;
-      var lootFood = 80 * G.D;
-      G.metrics.gold += lootGold;
-      G.metrics.food += lootFood;
-      G.metrics.fame = clamp(G.metrics.fame + 8, 0, 100);
-      rHtml += '<p style="color:#8bf3a0;">전리품: 금고 +' + lootGold + ', 식량 +' + lootFood + ', 명성 +8</p>';
+    var accBtns = list.querySelectorAll('[data-co-accept]');
+    for (var p = 0; p < accBtns.length; p++) {
+      accBtns[p].onclick = function () { acceptCounterOffer(this.getAttribute('data-co-accept')); };
     }
-    normalizeMetrics(G);
-
-    showEventModal('원정 전투 결과 리포트', rHtml, [
-      { text: '확인', action: function () { closeOverlay('modal-event'); renderDiploModal(); } }
-    ]);
+    var decBtns = list.querySelectorAll('[data-co-decline]');
+    for (var q = 0; q < decBtns.length; q++) {
+      decBtns[q].onclick = function () { declineCounterOffer(this.getAttribute('data-co-decline')); };
+    }
   }
 
   function renderActsModal() {
@@ -1401,6 +1954,8 @@
           G.metrics.fame = clamp(G.metrics.fame + 3, 0, 100);
           normalizeMetrics(G);
           toast('도시가 D ' + G.D + ' 수준으로 확장되었습니다!');
+          markGoal(G, 'dev');
+          saveGame();
           updateVillageView();
         }
       }
@@ -1428,16 +1983,515 @@
     }
   }
 
+  // ===== 0.2.4 UI: 환경설정·타임라인·오늘의 왕명·컷신·요약 카드·주민 대화·FPS 가드 =====
+  function loadPrefs() {
+    try {
+      var raw = localStorage.getItem(PREFS_KEY);
+      if (raw) {
+        var obj = JSON.parse(raw);
+        if (obj && typeof obj.motion === 'boolean') motionPref = obj.motion;
+      }
+    } catch (e) {}
+    motionPref = !!motionPref;
+    try {
+      if (window.matchMedia) {
+        var mq = window.matchMedia('(prefers-reduced-motion: reduce)');
+        if (mq && mq.addEventListener) mq.addEventListener('change', function () { applyMotionPreference(); });
+      }
+    } catch (e2) {}
+  }
+
+  function applyMotionPreference() {
+    var media = false;
+    try { media = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches); } catch (e) {}
+    reducedMotion = !!(motionPref || media);
+    if (document.body) document.body.classList.toggle('reduce-motion', reducedMotion);
+    var btn = document.getElementById('btn-motion');
+    if (btn) {
+      btn.className = 'btn-motion' + (motionPref ? ' active' : '');
+      btn.textContent = motionPref ? '모션↓ 켬' : '모션↓';
+    }
+  }
+
+  // 진행 중 사절·행군 1줄 타임라인 배지
+  function renderTimelineBadge() {
+    var el = document.getElementById('timeline-badge');
+    if (!el) return;
+    if (!G) { el.style.display = 'none'; el.innerHTML = ''; return; }
+    var parts = [];
+    if (G.inAlert) {
+      parts.push('<span class="tl-item tl-alert">🚨 침공 경보 D-' + G.inAlert.daysLeft + '</span>');
+    }
+    for (var i = 0; i < (G.envoys || []).length; i++) {
+      var e = G.envoys[i];
+      parts.push('<span class="tl-item">🕊️ ' + neighborName(e.neighborId) + ' ' + (e.kind === 'alliance' ? '동맹' : '교역') + '사절 D-' + e.daysLeft + '</span>');
+    }
+    for (var j = 0; j < (G.marches || []).length; j++) {
+      var m = G.marches[j];
+      parts.push('<span class="tl-item">⚔️ ' + neighborName(m.neighborId) + ' 행군 D-' + m.daysLeft + '</span>');
+    }
+    for (var k = 0; k < (G.counterOffers || []).length; k++) {
+      parts.push('<span class="tl-item">📨 ' + neighborName(G.counterOffers[k].neighborId) + ' 역제안 대기</span>');
+    }
+    if (!parts.length) { el.style.display = 'none'; el.innerHTML = ''; return; }
+    el.innerHTML = parts.join('');
+    el.style.display = 'block';
+  }
+
+  // 오늘의 왕명 — D1~D3 체크리스트 3개 / D4+ 선택 과제 1개로 접힘
+  function renderRoyalGoals() {
+    var el = document.getElementById('royal-goals');
+    if (!el) return;
+    if (!G || !G.goals) { el.style.display = 'none'; el.innerHTML = ''; el.className = ''; return; }
+    var gs = G.goals;
+    var h = '';
+    if (gs.mode === 'optional') {
+      var it0 = gs.items[0];
+      h = '<span class="rg-title">📜 오늘의 왕명 (선택)</span> ' +
+        '<span class="rg-item' + (it0.done ? ' done' : '') + '" data-goal="' + it0.id + '">' + (it0.done ? '✓ ' : '○ ') + it0.text + '</span>';
+      el.className = 'collapsed';
+      el.setAttribute('data-mode', 'optional');
+      el.setAttribute('data-count', '1');
+    } else {
+      h = '<div class="rg-title">📜 오늘의 왕명</div>';
+      for (var i = 0; i < gs.items.length; i++) {
+        var it = gs.items[i];
+        h += '<div class="rg-item' + (it.done ? ' done' : '') + '" data-goal="' + it.id + '">' + (it.done ? '✓ ' : '○ ') + it.text + '</div>';
+      }
+      el.className = '';
+      el.setAttribute('data-mode', 'checklist');
+      el.setAttribute('data-count', String(gs.items.length));
+    }
+    el.innerHTML = h;
+    el.style.display = 'block';
+  }
+
+  // ----- 컷신 (DOM 전용, 안전 연출: 깃발·먼지·연기·아이콘만 / 화면 흔들림 ≤ 초당 3회) -----
+  function playCutscene(cs, onDone) {
+    var root = document.getElementById('cutscene');
+    var stage = document.getElementById('cutscene-stage');
+    if (!root || !stage) { if (onDone) onDone(); return; }
+    applyMotionPreference();
+    var reduce = reducedMotion;
+    activeCutscene = { cs: cs, onDone: onDone || null, skipped: false, reduce: reduce, startedAt: Date.now(), timer: null };
+    document.getElementById('cs-title').textContent = cs.title || '';
+    document.getElementById('cs-sub').textContent = cs.subtitle || '';
+    var icon = '✨';
+    if (cs.type === 'alliance') icon = '🤝';
+    else if (cs.type === 'battle') {
+      if (cs.side === 'defense') icon = cs.outcome === 'fallen' ? '🏳️' : '🛡️';
+      else icon = cs.outcome === 'win' ? '⚔️' : '🏳️';
+    }
+    var h = '<div class="cs-icon">' + icon + '</div>';
+    if (!reduce && particlesEnabled) {
+      var flagColors = ['', ' blue', ' gold'];
+      for (var f = 0; f < 5; f++) {
+        h += '<div class="cs-flag' + flagColors[f % 3] + '" style="left:' + (12 + f * 17) + '%; top:' + (24 + (f % 2) * 10) + '%; animation-delay:' + (f * 0.12) + 's;"></div>';
+      }
+      for (var dsm = 0; dsm < 6; dsm++) {
+        h += '<div class="cs-dust" style="left:' + (16 + dsm * 13) + '%; top:' + (64 + (dsm % 3) * 7) + '%; animation-delay:' + (dsm * 0.18) + 's;"></div>';
+      }
+      for (var sk = 0; sk < 5; sk++) {
+        h += '<div class="cs-smoke" style="left:' + (20 + sk * 15) + '%; top:' + (58 + (sk % 2) * 8) + '%; animation-delay:' + (sk * 0.22) + 's;"></div>';
+      }
+    }
+    stage.innerHTML = h;
+    root.className = 'show' + (cs.type === 'battle' && !reduce ? ' cs-shake' : '');
+    root.setAttribute('data-kind', cs.type || '');
+    root.setAttribute('data-outcome', cs.outcome || '');
+    root.setAttribute('data-reduced-motion', reduce ? '1' : '0');
+    root.setAttribute('data-shake-hz-cap', '3');
+    root.setAttribute('aria-hidden', 'false');
+    var skip = document.getElementById('cutscene-skip');
+    if (skip) {
+      skip.style.display = reduce ? 'none' : 'block';
+      skip.onclick = function () { endCutscene(true); };
+    }
+    var dur = reduce ? 1100 : 2300;
+    activeCutscene.timer = setTimeout(function () { endCutscene(false); }, dur);
+  }
+
+  function endCutscene(skipped) {
+    if (!activeCutscene) return;
+    var cur = activeCutscene;
+    activeCutscene = null;
+    clearTimeout(cur.timer);
+    var root = document.getElementById('cutscene');
+    if (root) { root.className = ''; root.setAttribute('aria-hidden', 'true'); }
+    lastCutscene = {
+      kind: cur.cs.type, title: cur.cs.title, outcome: cur.cs.outcome || '', side: cur.cs.side || '',
+      skipped: !!skipped, durationMs: Date.now() - cur.startedAt, reducedMotion: cur.reduce
+    };
+    var cb = cur.onDone;
+    if (cb) cb();
+  }
+
+  function runCutsceneQueue(list, done) {
+    cutsceneQueue = (list || []).slice();
+    function next() {
+      if (cutsceneQueue.length === 0) { done(); return; }
+      var cs = cutsceneQueue.shift();
+      playCutscene(cs, next);
+    }
+    next();
+  }
+
+  function presentDayEnd(report) {
+    if (!G) return;
+    closeVillagerDialogue();
+    var summary = G.pendingSummary;
+    var cutscenes = (report && report.cutscenes) ? report.cutscenes.slice() : [];
+    if (summary && cutscenes.length) {
+      // 컷신은 저장 전에 1회만 재생되도록 큐에서 꺼내어 비운다 (새로고침 시 재생 안 함)
+      summary.cutscenes = [];
+      saveGame();
+    }
+    var go = pendingGameOver;
+    pendingGameOver = null;
+    runCutsceneQueue(cutscenes, function () {
+      if (G && G.isOver) {
+        if (go) showGameOverModal(go);
+        return;
+      }
+      if (summary && G && G.pendingSummary) showSummaryModal();
+    });
+  }
+
+  // ----- 하루 마감 요약 카드 -----
+  function fmtDelta(v, suffix) {
+    var n = Math.round((Number(v) || 0) * 10) / 10;
+    var cls = n > 0 ? 'sum-pos' : (n < 0 ? 'sum-neg' : '');
+    var sign = n > 0 ? '+' : '';
+    return '<b class="' + cls + '">' + sign + n + (suffix || '') + '</b>';
+  }
+
+  function showSummaryModal() {
+    renderSummaryCard();
+    openOverlay('modal-summary');
+  }
+
+  function renderSummaryCard() {
+    var bodyEl = document.getElementById('summary-body');
+    if (!bodyEl || !G || !G.pendingSummary) return;
+    var rep = G.pendingSummary;
+    var d = rep.delta || {};
+    var h = '<p style="margin-top:0; color:#a9c5ec; font-size:11.5px;">D+' + rep.resolvedDay + '일 → <b style="color:#ffd678;">D+' + rep.nextDay + '일</b> 정산 완료 — 모든 진행은 하루 마감에서만 일어납니다.</p>';
+    h += '<div class="summary-grid">';
+    h += '<div class="sum-cell sum-pop">인구(추정) 변동' + fmtDelta(d.pop || 0, '명') + '</div>';
+    h += '<div class="sum-cell sum-income">금고 수입' + fmtDelta(rep.income ? rep.income.net : 0, '') +
+      '<span style="font-weight:400; font-size:10px; color:#9fb8db;">세수 +' + (rep.income ? rep.income.tax : 0) + ' / 유지비 -' + (rep.income ? rep.income.upkeep : 0) + '</span></div>';
+    h += '<div class="sum-cell sum-gold">금고 변동' + fmtDelta(d.gold || 0, '') + '</div>';
+    h += '<div class="sum-cell sum-food">식량 변동' + fmtDelta(d.food || 0, '') + '</div>';
+    h += '<div class="sum-cell sum-mood">민심 변동' + fmtDelta(d.mood || 0, '') + '</div>';
+    h += '<div class="sum-cell sum-troop">병력 변동' + fmtDelta(d.troop || 0, '명') + '</div>';
+    h += '<div class="sum-cell sum-fame">명성 변동' + fmtDelta(d.fame || 0, '') + '</div>';
+    h += '<div class="sum-cell sum-threat">위협 변동' + fmtDelta(d.threat || 0, '') + '</div>';
+    h += '</div>';
+    var nParts = [];
+    for (var i = 0; i < (rep.neighbors || []).length; i++) {
+      var nn = rep.neighbors[i];
+      var dv = nn.delta || 0;
+      var sg = dv > 0 ? '+' : '';
+      nParts.push(nn.name + ' <b style="color:' + (dv > 0 ? '#8ff0a8' : (dv < 0 ? '#ff9d9d' : '#c6d6ee')) + '">' + sg + dv + '</b> (현재 ' + nn.rel + ')');
+    }
+    h += '<div class="summary-neighbors sum-neighbors"><b style="color:#9bc0f5;">이웃 관계 변동</b><br>' + nParts.join(' · ') + '</div>';
+    if (rep.events && rep.events.length) {
+      h += '<h3>오늘의 소식</h3><ul class="summary-events">';
+      for (var e = 0; e < rep.events.length; e++) h += '<li>' + rep.events[e].text + '</li>';
+      h += '</ul>';
+    }
+    if (G.counterOffers && G.counterOffers.length) {
+      h += '<h3>📨 역제안 대기</h3>';
+      for (var c = 0; c < G.counterOffers.length; c++) {
+        var offer = G.counterOffers[c];
+        var costLabel = offer.terms.gold ? ('금고 ' + offer.terms.gold) : ('식량 ' + offer.terms.food);
+        h += '<div class="summary-offer">' + neighborName(offer.neighborId) + ' — ' + offer.terms.text +
+          '<div class="btn-group"><button class="btn-sub primary" data-sum-co-accept="' + offer.id + '">수락 (' + costLabel + ')</button>' +
+          '<button class="btn-sub" data-sum-co-decline="' + offer.id + '">거절</button></div></div>';
+      }
+    }
+    if (rep.alert && G.inAlert && !rep.alert.bribed) {
+      h += '<div class="warn-box"><b>' + rep.alert.title + '</b><br>' +
+        (rep.alert.isCoalition ? '이웃 왕국 연합군' : rep.alert.invaderName + ' 원정대') +
+        '이 국경을 침범했습니다. (예상 병력 ' + G.inAlert.power + '명, 수도 도착 D-' + G.inAlert.daysLeft + ')</div>' +
+        '<div class="btn-group"><button class="btn-sub primary" id="btn-sum-bribe">금고 100으로 회유 시도</button></div>';
+    }
+    if (rep.quarter) {
+      var q = rep.quarter;
+      h += '<h3>🏛️ 분기 결산 — ' + q.deptName + '</h3>';
+      if (q.protectEndHtml) h += q.protectEndHtml;
+      h += '<p style="font-size:11.5px;">현재 부서장: ' + q.prevHead + '</p>';
+      if (!q.hired) {
+        for (var k = 0; k < q.candidates.length; k++) {
+          var cand = q.candidates[k];
+          h += '<div class="item-card" style="margin:4px 0;"><b>' + cand.name + '</b> (성향: ' + cand.trait + ' · 능력 ' + cand.skill + '성 · 충성 ' + cand.loyalty + ')' +
+            '<div class="btn-group"><button class="btn-sub primary" data-sum-cand="' + k + '">이 후보 임명</button></div></div>';
+        }
+      } else {
+        h += '<p style="color:#8ff0a8; font-size:11.5px;">새 부서장이 임명되었습니다.</p>';
+      }
+    }
+    if (rep.goals) {
+      h += '<div class="summary-goal sum-goal">📜 어제의 왕명: <b>' + rep.goals.done + '/' + rep.goals.total + '</b> 완료' + (rep.goals.allDone ? ' — 모두 해냈습니다! 👑' : '') + '</div>';
+    }
+    h += '<div class="summary-next sum-next">' + rep.nextPreview + '</div>';
+    bodyEl.innerHTML = h;
+
+    var acc = bodyEl.querySelectorAll('[data-sum-co-accept]');
+    for (var a = 0; a < acc.length; a++) acc[a].onclick = function () { acceptCounterOffer(this.getAttribute('data-sum-co-accept')); };
+    var dec = bodyEl.querySelectorAll('[data-sum-co-decline]');
+    for (var b2 = 0; b2 < dec.length; b2++) dec[b2].onclick = function () { declineCounterOffer(this.getAttribute('data-sum-co-decline')); };
+    var bribeBtn = document.getElementById('btn-sum-bribe');
+    if (bribeBtn) bribeBtn.onclick = function () {
+      if (!G.inAlert) return;
+      if (bribeInvader()) {
+        rep.alert.bribed = true;
+        saveGame(); lastDirty = true;
+        renderSummaryCard();
+      }
+    };
+    var candBtns = bodyEl.querySelectorAll('[data-sum-cand]');
+    for (var c2 = 0; c2 < candBtns.length; c2++) candBtns[c2].onclick = function () {
+      var qi = parseInt(this.getAttribute('data-sum-cand'), 10);
+      var qq = rep.quarter;
+      if (!qq || qq.hired || !qq.candidates[qi]) return;
+      var dept = null;
+      for (var dd = 0; dd < G.depts.length; dd++) if (G.depts[dd].key === qq.deptKey) dept = G.depts[dd];
+      if (dept) {
+        dept.head = qq.candidates[qi];
+        qq.hired = true;
+        toast(J(dept.name, '의') + ' 부서장으로 ' + J(dept.head.name, '을/를') + ' 임명했습니다.');
+        saveGame(); lastDirty = true;
+        renderSummaryCard();
+      }
+    };
+  }
+
+  // ----- 주민 탭 대화 (상태 인지 대사 + 선택지, 거절 벌점 없음) -----
+  function projectToScreen(x, y, z) {
+    var v = new THREE.Vector3(x, y, z);
+    v.project(camera);
+    return { x: (v.x * 0.5 + 0.5) * window.innerWidth, y: (-v.y * 0.5 + 0.5) * window.innerHeight, z: v.z };
+  }
+
+  function villagerScreenPos(i) {
+    if (!villagers[i]) return null;
+    var p = projectToScreen(villagers[i].x, 0.32, villagers[i].z);
+    return { x: Math.round(p.x), y: Math.round(p.y), z: Math.round(p.z * 1000) / 1000 };
+  }
+
+  function handleCanvasTap(cx, cy) {
+    if (activeCutscene) return;
+    if (!G || G.isOver) return;
+    if (activeOverlays.length > 0) return;
+    var best = -1, bestD = 48;
+    for (var i = 0; i < villagers.length; i++) {
+      var p = projectToScreen(villagers[i].x, 0.32, villagers[i].z);
+      if (p.z > 1) continue;
+      var dx = p.x - cx, dy = p.y - cy;
+      var d = Math.sqrt(dx * dx + dy * dy);
+      if (d < bestD) { bestD = d; best = i; }
+    }
+    if (best >= 0) openVillagerDialogue(best);
+    else closeVillagerDialogue();
+  }
+
+  function buildVillagerDialogue(idx) {
+    var g = G;
+    var v = villagers[idx];
+    var raceName = g.raceName || g.race;
+    var mood = g.metrics.mood;
+    var speaker = '주민 · ' + raceName + (v && v.state === 'walk' ? ' (걷는 중)' : ' (머무는 중)');
+    if (g.inAlert) {
+      return { speaker: speaker, text: '폐하, 국경에 적군이 보인다는 소문이 돕니다. 그래도 성벽이 있으니 마음은 든든하옵니다.', choices: [
+        { label: '성벽 점검을 약속한다 (민심 +2)', run: function () {
+          g.metrics.mood = clamp(g.metrics.mood + 2, 0, g.race === 'orc' ? 85 : 100);
+          normalizeMetrics(g); saveGame(); lastDirty = true; toast('주민들이 안도했습니다. (민심 +2)');
+        } },
+        { label: '별일 없을 것이오 (닫기)', run: function () { toast('주민이 고개를 숙였습니다.'); } }
+      ] };
+    }
+    if (mood <= 30) {
+      return { speaker: speaker, text: '폐하… 세금이 무거워 장터에 사람이 줄었습니다. 오늘 밥상도 얇아졌사옵니다.', choices: [
+        { label: '세율을 낮추겠소 (민심 회복)', run: function () {
+          if (g.tax !== 'low') {
+            g.tax = 'low';
+            g.metrics.mood = clamp(g.metrics.mood + 2, 0, g.race === 'orc' ? 85 : 100);
+            markGoal(g, 'tax');
+            toast('세율을 [낮음]으로 낮춰 주민을 달랬습니다.');
+          } else {
+            toast('이미 가장 낮은 세율입니다.');
+          }
+          normalizeMetrics(g); saveGame(); lastDirty = true;
+        } },
+        { label: '사정을 더 지켜보겠소 (닫기)', run: function () { toast('주민이 조용히 물러났습니다.'); } }
+      ] };
+    }
+    if (mood >= 65) {
+      return { speaker: speaker, text: '폐하, 마을에 활기가 넘칩니다! 광장에 꽃을 심어도 되겠습니까?', choices: [
+        { label: '허락한다 (민심 +2)', run: function () {
+          g.metrics.mood = clamp(g.metrics.mood + 2, 0, g.race === 'orc' ? 85 : 100);
+          normalizeMetrics(g); saveGame(); lastDirty = true; toast('주민들이 꽃을 심기 시작했습니다. (민심 +2)');
+        } },
+        { label: '다음에 논의하자 (닫기)', run: function () { toast('주민이 알겠다고 답하고 물러났습니다.'); } }
+      ] };
+    }
+    var neighborInfo = '';
+    var bestRel = -999, bestName = '';
+    for (var i = 0; i < g.neighbors.length; i++) {
+      if (g.neighbors[i].rel > bestRel) { bestRel = g.neighbors[i].rel; bestName = g.neighbors[i].name; }
+      neighborInfo += g.neighbors[i].name + ' ' + g.neighbors[i].rel + (i < g.neighbors.length - 1 ? ' · ' : '');
+    }
+    var opening = (g.D >= 5 ? '마을이 넓어져 길과 건물이 늘었사옵니다. ' : '') + '폐하, 오늘도 평안한 하루입니다. 궁금한 소식이 있으시면 말씀하옵소서.';
+    return { speaker: speaker, text: opening, choices: [
+      { label: '이웃 왕국 소식 듣기', run: function () {
+        if (activeDialogue) {
+          activeDialogue.current = {
+            speaker: speaker,
+            text: '들려온 소식 — ' + neighborInfo + '. 가장 가까운 곳은 ' + bestName + ' (관계 ' + bestRel + ')이옵니다.',
+            choices: [{ label: '고맙구나 (닫기)', run: function () { toast('주민이 반가워했습니다.'); } }]
+          };
+        }
+        return true;
+      } },
+      { label: '격려한다 (민심 +1)', run: function () {
+        g.metrics.mood = clamp(g.metrics.mood + 1, 0, g.race === 'orc' ? 85 : 100);
+        normalizeMetrics(g); saveGame(); lastDirty = true; toast('주민이 힘을 냈습니다. (민심 +1)');
+      } },
+      { label: '돌아가거라 (닫기)', run: function () { toast('주민이 예를 갖춰 물러났습니다.'); } }
+    ] };
+  }
+
+  function renderVillagerDialogue() {
+    var el = document.getElementById('villager-dialogue');
+    if (!el || !activeDialogue || !activeDialogue.current) return;
+    var data = activeDialogue.current;
+    var h = '<button class="vd-close" id="vd-close" aria-label="닫기">×</button>' +
+      '<div class="vd-speaker">💬 ' + data.speaker + '</div>' +
+      '<div class="vd-text">' + data.text + '</div><div class="vd-choices">';
+    for (var i = 0; i < data.choices.length; i++) {
+      h += '<button class="btn-sub' + (i === 0 ? ' primary' : '') + '" id="vd-choice-' + i + '">' + data.choices[i].label + '</button>';
+    }
+    h += '</div>';
+    el.innerHTML = h;
+    el.className = 'show';
+    document.getElementById('vd-close').onclick = function () { closeVillagerDialogue(); };
+    for (var c = 0; c < data.choices.length; c++) {
+      (function (k) {
+        document.getElementById('vd-choice-' + k).onclick = function () {
+          var ch = data.choices[k];
+          var keep = false;
+          if (ch.run) keep = !!ch.run();
+          if (keep) { lastDirty = true; renderVillagerDialogue(); }
+          else closeVillagerDialogue();
+        };
+      })(c);
+    }
+  }
+
+  function openVillagerDialogue(idx) {
+    if (!G || !villagers[idx]) return;
+    activeDialogue = { index: idx, openedAtDay: G.day, current: buildVillagerDialogue(idx) };
+    markGoal(G, 'talk');
+    renderVillagerDialogue();
+  }
+
+  function closeVillagerDialogue() {
+    activeDialogue = null;
+    var el = document.getElementById('villager-dialogue');
+    if (el) { el.className = ''; el.innerHTML = ''; }
+  }
+
+  // ----- FPS 자동 가드: 구름·연기(1단계) → 나무 흔들림·파티클(2단계) → 그림자 512·픽셀비 1(3단계) -----
+  function qualitySnapshot() {
+    return {
+      level: quality.level, avgFrameMs: quality.avgFrameMs, windows: quality.windows, slowWindows: quality.slowWindows,
+      degradeMs: quality.degradeMs, frameWindow: quality.frameWindow, autoSample: quality.autoSample,
+      disabled: {
+        clouds: quality.level >= 1, smoke: quality.level >= 1,
+        sway: quality.level >= 2, particles: quality.level >= 2,
+        shadowReduced: quality.level >= 3
+      },
+      shadowMapSize: sunLight && sunLight.shadow ? sunLight.shadow.mapSize.x : 0,
+      pixelRatio: renderer ? renderer.getPixelRatio() : 0,
+      history: quality.history.slice()
+    };
+  }
+
+  function applyQualityVisuals(level) {
+    var cloudsOn = level < 1;
+    for (var i = 0; i < clouds.length; i++) clouds[i].group.visible = cloudsOn;
+    smokeEnabled = level < 1;
+    if (!smokeEnabled) {
+      for (var e = 0; e < smokeEmitters.length; e++) {
+        for (var p = 0; p < smokeEmitters[e].puffs.length; p++) smokeEmitters[e].puffs[p].mesh.visible = false;
+      }
+    }
+    swayEnabled = level < 2;
+    particlesEnabled = level < 2;
+    if (document.body) document.body.classList.toggle('q-low-particles', level >= 2);
+    if (sunLight && sunLight.shadow) {
+      var size = level >= 3 ? 512 : 1024;
+      if (sunLight.shadow.mapSize.x !== size) {
+        sunLight.shadow.mapSize.set(size, size);
+        if (sunLight.shadow.map) { sunLight.shadow.map.dispose(); sunLight.shadow.map = null; }
+      }
+    }
+    if (renderer) {
+      var pr = level >= 3 ? 1 : Math.min(window.devicePixelRatio || 1, 2);
+      if (renderer.getPixelRatio() !== pr) renderer.setPixelRatio(pr);
+    }
+  }
+
+  function setQualityLevel(level, source) {
+    level = clamp(Math.round(level), 0, 3);
+    if (level === quality.level) { applyQualityVisuals(level); return; }
+    quality.level = level;
+    applyQualityVisuals(level);
+    quality.history.push({ level: level, source: source || 'auto', avgFrameMs: quality.avgFrameMs, at: Date.now() });
+  }
+
+  function feedFrameMs(ms, count) {
+    var n = count || 1;
+    for (var c = 0; c < n; c++) {
+      if (!(ms > 0)) return;
+      if (quality.warmup > 0) { quality.warmup--; continue; }
+      quality.winMs += ms;
+      quality.winFrames++;
+      if (quality.winFrames >= quality.frameWindow) {
+        var avg = quality.winMs / quality.winFrames;
+        quality.avgFrameMs = Math.round(avg * 10) / 10;
+        quality.windows++;
+        quality.winMs = 0;
+        quality.winFrames = 0;
+        if (avg > quality.degradeMs) {
+          quality.slowWindows++;
+          if (quality.slowWindows >= 2 && quality.level < 3) {
+            quality.slowWindows = 0;
+            setQualityLevel(quality.level + 1, 'auto');
+          }
+        } else if (avg < quality.degradeMs * 0.75) {
+          quality.slowWindows = 0;
+        }
+      }
+    }
+  }
+
   // UI 이벤트 바인딩
   function bindUI() {
-    document.getElementById('sp-0').onclick = function () { speedMode = 0; updateSpeedUI(); };
-    document.getElementById('sp-1').onclick = function () { speedMode = 1; updateSpeedUI(); };
-    document.getElementById('sp-2').onclick = function () { speedMode = 2; updateSpeedUI(); };
+    var motionBtn = document.getElementById('btn-motion');
+    if (motionBtn) motionBtn.onclick = function () {
+      motionPref = !motionPref;
+      try { localStorage.setItem(PREFS_KEY, JSON.stringify({ motion: motionPref })); } catch (e) {}
+      applyMotionPreference();
+      toast(motionPref ? '모션 줄임을 켰습니다.' : '모션 줄임을 껐습니다.');
+    };
 
     document.getElementById('btn-end-day').onclick = function () {
-      if (!G || G.isOver) return;
+      if (!G || G.isOver || dayResolving) return;
+      if (G.pendingSummary) { showSummaryModal(); return; }
+      markGoal(G, 'endday');
       dailyTick(1);
-      toast('하루가 마감되고 새 아침이 밝았습니다.');
     };
 
     document.getElementById('btn-open-agenda').onclick = function () {
@@ -1457,6 +2511,7 @@
     };
     document.getElementById('btn-open-diplo').onclick = function () {
       if (!G) return;
+      markGoal(G, 'diplo_view');
       renderDiploModal();
       openOverlay('modal-diplo');
     };
@@ -1465,6 +2520,8 @@
       renderActsModal();
       openOverlay('modal-acts');
     };
+    var sumClose = document.getElementById('btn-summary-close');
+    if (sumClose) sumClose.onclick = function () { closeOverlay('modal-summary'); };
 
     var closes = document.querySelectorAll('.sheet-close');
     for (var i = 0; i < closes.length; i++) {
@@ -1472,15 +2529,6 @@
         var target = this.getAttribute('data-close');
         if (target) closeOverlay(target);
       });
-    }
-  }
-
-  function updateSpeedUI() {
-    var ids = ['sp-0', 'sp-1', 'sp-2'];
-    for (var i = 0; i < ids.length; i++) {
-      var el = document.getElementById(ids[i]);
-      if (i === speedMode) el.className = 'btn-speed active';
-      else el.className = 'btn-speed';
     }
   }
 
@@ -1591,9 +2639,11 @@
   }
 
   function onAssetsReady() {
+    loadPrefs();
+    applyMotionPreference();
     var saved = loadGame();
     if (saved && !saved.isOver) {
-      G = saved;
+      G = migrateState(saved);
       closeAllOverlays();
       closeOverlay('modal-start');
       setupKingCharacter(G.race);
@@ -1601,6 +2651,10 @@
       toast('👑 ' + J(G.king_name, '의') + ' 왕국 기록을 불러왔습니다.');
       renderHUD();
       lastDirty = true;
+      if (G.pendingSummary) {
+        // 앱을 닫기 전 이미 정산된 하루 — 다시 계산하지 않고 요약 카드만 다시 보여 준다 (멱등)
+        showSummaryModal();
+      }
     } else {
       if (saved && saved.isOver) {
         toast('💀 이전 왕국이 멸망했습니다. 새 시대를 시작합니다.');
@@ -1781,6 +2835,270 @@
   }
 
   // 도시 발전도 D(1~10)에 따라 마을 오브젝트 동적 구성 + 살아있는 주민·양·연기·나무
+  // ===== 0.2.4 발전도(D1→D10) 마을 확장 — 기존 지오메트리/재질 공유 + InstancedMesh로 드로우콜 최소화 =====
+  function initDevShared() {
+    if (devShared) return;
+    function lam(color, extra) {
+      var o = { color: color };
+      if (extra) for (var k in extra) o[k] = extra[k];
+      return new THREE.MeshLambertMaterial(o);
+    }
+    devShared = {
+      stone: lam(0xa6a39a), stoneDark: lam(0x7a766c), stoneLight: lam(0xc2bdae),
+      wood: lam(0x7c5a36), roof: lam(0xb84632), water: lam(0x4aa6d6, { emissive: 0x0d2b3a }),
+      leaf: lam(0x4f9a4e), flowerPink: lam(0xe36a8e), flowerYellow: lam(0xf2cb4e), flowerWhite: lam(0xf5f0e6),
+      clothRed: lam(0xc95f4a, { side: THREE.DoubleSide }), clothBlue: lam(0x4a77c9, { side: THREE.DoubleSide }),
+      flagGold: lam(0xdca63f, { side: THREE.DoubleSide, emissive: 0x3a2a08 }),
+      lampBase: lam(0x3d3a35), glow: lam(0xffd27a, { emissive: 0xffb347, emissiveIntensity: 0.5 }),
+      gold: lam(0xdca63f, { emissive: 0x3a2a08 }),
+      pathGeo: new THREE.BoxGeometry(1, 0.035, 1),
+      bedGeo: new THREE.BoxGeometry(0.95, 0.07, 0.5),
+      flowerGeo: new THREE.SphereGeometry(0.07, 5, 4),
+      postGeo: new THREE.CylinderGeometry(0.045, 0.065, 0.62, 6),
+      lampGeo: new THREE.BoxGeometry(0.17, 0.2, 0.17),
+      wallGeo: new THREE.BoxGeometry(1, 1, 1),
+      merlonGeo: new THREE.BoxGeometry(0.26, 0.18, 0.2),
+      towerGeo: new THREE.CylinderGeometry(0.34, 0.46, 1.5, 8),
+      towerRoofGeo: new THREE.ConeGeometry(0.55, 0.72, 8),
+      basinGeo: new THREE.CylinderGeometry(0.58, 0.64, 0.24, 14),
+      waterDiscGeo: new THREE.CylinderGeometry(0.47, 0.47, 0.07, 14),
+      pillarGeo: new THREE.CylinderGeometry(0.09, 0.16, 0.62, 8),
+      bowlGeo: new THREE.CylinderGeometry(0.3, 0.1, 0.14, 10),
+      plazaGeo: new THREE.CylinderGeometry(1.85, 1.85, 0.04, 24),
+      monumentGeo: new THREE.BoxGeometry(0.3, 0.95, 0.3),
+      monumentTopGeo: new THREE.OctahedronGeometry(0.22, 0),
+      awningRoofGeo: new THREE.BoxGeometry(0.95, 0.07, 0.62),
+      awningPostGeo: new THREE.CylinderGeometry(0.035, 0.04, 0.7, 5),
+      flagGeo: makePennantGeometry()
+    };
+  }
+
+  function addInstanced(group, geo, mat, list) {
+    if (!list || !list.length) return null;
+    var im = new THREE.InstancedMesh(geo, mat, list.length);
+    var dummy = new THREE.Object3D();
+    for (var i = 0; i < list.length; i++) {
+      var t = list[i];
+      dummy.position.set(t.x, t.y || 0, t.z);
+      dummy.rotation.set(t.rx || 0, t.ry || 0, t.rz || 0);
+      dummy.scale.set(t.sx || 1, t.sy || 1, t.sz || 1);
+      dummy.updateMatrix();
+      im.setMatrixAt(i, dummy.matrix);
+    }
+    im.instanceMatrix.needsUpdate = true;
+    im.frustumCulled = false;
+    im.castShadow = false;
+    im.receiveShadow = false;
+    group.add(im);
+    return im;
+  }
+
+  function buildExpansion(d, group) {
+    initDevShared();
+    var exp = { paths: 0, flowerBeds: 0, flowers: 0, lanterns: 0, wallSegments: 0, fountain: 0, towers: 0, plazas: 0, banners: 0, awnings: 0, monuments: 0, total: 0 };
+    var S = devShared;
+    var paths = [], posts = [], lamps = [], beds = [], flowersPink = [], flowersYellow = [], flowersWhite = [];
+    var walls = [], merlons = [], towers = [], roofs = [], awningPosts = [], awningRoofs = [], monuments = [], monumentTops = [];
+    var DY = 0.02;
+
+    // --- D1: 포석 길 (성문 → 광장 → 다리) ---
+    var mainRoad = [
+      { x: 0, z: -0.65 }, { x: 0.06, z: 0.0 }, { x: -0.05, z: 0.65 }, { x: 0.04, z: 1.3 },
+      { x: -0.03, z: 1.95 }, { x: 0.05, z: 2.6 }, { x: 0, z: 3.25 }
+    ];
+    for (var i = 0; i < mainRoad.length; i++) {
+      paths.push({ x: mainRoad[i].x, y: DY + 0.008, z: mainRoad[i].z, sx: 0.86 + (i % 3) * 0.05, sy: 1, sz: 0.56, ry: (i % 2 ? 0.045 : -0.04) });
+    }
+    paths.push({ x: -0.85, y: DY + 0.008, z: 1.36, sx: 0.58, sy: 1, sz: 0.46, ry: 0.03 });
+    paths.push({ x: -1.5, y: DY + 0.008, z: 1.43, sx: 0.58, sy: 1, sz: 0.46, ry: 0.03 });
+    paths.push({ x: -2.15, y: DY + 0.008, z: 1.49, sx: 0.58, sy: 1, sz: 0.46, ry: 0.03 });
+
+    if (d >= 2) {
+      paths.push({ x: 0.85, y: DY + 0.008, z: -0.5, sx: 0.56, sy: 1, sz: 0.46, ry: -0.35 });
+      paths.push({ x: 1.5, y: DY + 0.008, z: -0.72, sx: 0.56, sy: 1, sz: 0.46, ry: -0.35 });
+      paths.push({ x: 2.15, y: DY + 0.008, z: -0.94, sx: 0.56, sy: 1, sz: 0.46, ry: -0.35 });
+    }
+    if (d >= 4) {
+      paths.push({ x: -0.7, y: DY + 0.008, z: 0.1, sx: 0.5, sy: 1, sz: 0.42, ry: 0.3 });
+      paths.push({ x: -1.4, y: DY + 0.008, z: -0.22, sx: 0.5, sy: 1, sz: 0.42, ry: 0.3 });
+      paths.push({ x: -2.1, y: DY + 0.008, z: -0.52, sx: 0.5, sy: 1, sz: 0.42, ry: 0.3 });
+      paths.push({ x: -2.8, y: DY + 0.008, z: -0.82, sx: 0.5, sy: 1, sz: 0.42, ry: 0.3 });
+    }
+    if (d >= 7) {
+      paths.push({ x: 0, y: DY + 0.008, z: 3.62, sx: 0.82, sy: 1, sz: 0.46, ry: 0 });
+      paths.push({ x: 0.8, y: DY + 0.008, z: 0.9, sx: 0.5, sy: 1, sz: 0.42, ry: 0.1 });
+      paths.push({ x: 1.5, y: DY + 0.008, z: 0.98, sx: 0.5, sy: 1, sz: 0.42, ry: 0.1 });
+      paths.push({ x: 2.2, y: DY + 0.008, z: 1.04, sx: 0.5, sy: 1, sz: 0.42, ry: 0.1 });
+      paths.push({ x: 2.9, y: DY + 0.008, z: 1.08, sx: 0.5, sy: 1, sz: 0.42, ry: 0.1 });
+    }
+
+    // --- D2+: 화단 ---
+    function addBed(bx, bz, ry) {
+      beds.push({ x: bx, y: 0.05, z: bz, sx: 1, sy: 1, sz: 1, ry: ry || 0 });
+      var c = Math.cos(ry || 0), s = Math.sin(ry || 0);
+      var cols = [flowersPink, flowersYellow, flowersWhite];
+      for (var f = 0; f < 5; f++) {
+        var lx = -0.34 + f * 0.17, lz = (f % 2 ? 0.11 : -0.11);
+        var fx = bx + lx * c + lz * s, fz = bz - lx * s + lz * c;
+        cols[f % 3].push({ x: fx, y: 0.16 + (f % 2) * 0.03, z: fz, sx: 1, sy: 1, sz: 1 });
+        exp.flowers++;
+      }
+      exp.flowerBeds++;
+    }
+    if (d >= 2) { addBed(-1.75, -0.55, 0.2); addBed(1.95, 0.95, -0.35); }
+    if (d >= 5) { addBed(-0.95, 2.15, 0.1); addBed(1.6, 2.75, 0.2); }
+    if (d >= 7) { addBed(-1.0, 3.55, -0.15); addBed(2.35, -0.1, 0.3); }
+    if (d >= 9) { addBed(-2.65, -0.25, 0.1); }
+    if (d >= 10) { addBed(0.15, 4.05, 0.05); }
+
+    // --- D3+: 등불 ---
+    function addLantern(lx, lz) {
+      posts.push({ x: lx, y: 0.31, z: lz, sx: 1, sy: 1, sz: 1 });
+      lamps.push({ x: lx, y: 0.7, z: lz, sx: 1, sy: 1, sz: 1 });
+      exp.lanterns++;
+    }
+    if (d >= 3) { addLantern(0.68, -0.15); addLantern(-0.68, -0.15); addLantern(0.68, 1.65); addLantern(-0.68, 1.65); }
+    if (d >= 7) { addLantern(1.4, 0.15); addLantern(-1.4, 0.15); addLantern(1.55, 2.25); addLantern(-1.55, 1.95); }
+    if (d >= 10) { addLantern(2.1, 3.5); addLantern(-2.45, 3.35); addLantern(0.72, -0.72); addLantern(-0.72, -0.72); }
+
+    // --- D4+: 성벽 (D4 뒤쪽 8칸 → D8 전체 16칸) ---
+    var wallR = 5.75;
+    if (d >= 4 && d < 8) {
+      var spanDeg = 150 / 7;
+      for (var w = 0; w < 8; w++) {
+        var a = (105 + w * spanDeg) * Math.PI / 180;
+        var wx = Math.sin(a) * wallR, wz = Math.cos(a) * wallR;
+        var segLen = 2 * wallR * Math.sin((spanDeg * Math.PI / 180) / 2) * 1.04;
+        walls.push({ x: wx, y: 0.21, z: wz, sx: segLen, sy: 0.42, sz: 0.16, ry: a });
+        if (w % 2 === 0) merlons.push({ x: wx, y: 0.5, z: wz, sx: 1, sy: 1, sz: 1, ry: a });
+        exp.wallSegments++;
+      }
+    } else if (d >= 8) {
+      var spanDeg2 = 310 / 15;
+      for (var w2 = 0; w2 < 16; w2++) {
+        var a2 = (25 + w2 * spanDeg2) * Math.PI / 180;
+        var wx2 = Math.sin(a2) * wallR, wz2 = Math.cos(a2) * wallR;
+        var segLen2 = 2 * wallR * Math.sin((spanDeg2 * Math.PI / 180) / 2) * 1.04;
+        walls.push({ x: wx2, y: 0.25, z: wz2, sx: segLen2, sy: 0.5, sz: 0.18, ry: a2 });
+        if (w2 % 2 === 0) merlons.push({ x: wx2, y: 0.58, z: wz2, sx: 1, sy: 1, sz: 1, ry: a2 });
+        exp.wallSegments++;
+      }
+    }
+
+    // --- D5+: 분수 ---
+    if (d >= 5) {
+      var fx0 = 0.9, fz0 = 1.9;
+      var fy = d >= 7 ? 0.045 : 0.02;
+      var basin = new THREE.Mesh(S.basinGeo, S.stone);
+      basin.position.set(fx0, fy + 0.12, fz0); basin.receiveShadow = true; group.add(basin);
+      var water = new THREE.Mesh(S.waterDiscGeo, S.water);
+      water.position.set(fx0, fy + 0.25, fz0); group.add(water);
+      var pillar = new THREE.Mesh(S.pillarGeo, S.stoneLight);
+      pillar.position.set(fx0, fy + 0.55, fz0); group.add(pillar);
+      var bowl = new THREE.Mesh(S.bowlGeo, S.stone);
+      bowl.position.set(fx0, fy + 0.88, fz0); group.add(bowl);
+      villageObstacles.push({ x: fx0, z: fz0, r: 0.72 });
+      exp.fountain = 1;
+    }
+
+    // --- 깃발 (긴 막대 + 흔들리는 삼각 깃발) ---
+    function addBannerFlag(bx, baseY, bz, color, poleLen) {
+      var plen = poleLen || 0.42;
+      var pole = new THREE.Mesh(ambientShared.poleGeo, ambientShared.poleMat);
+      pole.position.set(bx, baseY + plen / 2, bz);
+      pole.scale.y = plen / 0.42;
+      group.add(pole);
+      var pivot = new THREE.Group();
+      pivot.position.set(bx, baseY + plen - 0.04, bz);
+      var fmat = color === 'gold' ? S.flagGold : (color === 'blue' ? S.clothBlue : S.clothRed);
+      var flag = new THREE.Mesh(S.flagGeo, fmat);
+      flag.scale.setScalar(plen >= 0.8 ? 1.5 : 1.1);
+      pivot.add(flag);
+      group.add(pivot);
+      pennants.push({ pivot: pivot, phase: pennants.length * 1.7 });
+      exp.banners++;
+    }
+
+    // --- D6+: 망루 ---
+    var towerList = [];
+    if (d >= 6) towerList.push({ x: -5.05, z: 0.6, color: 'red' });
+    if (d >= 8) towerList.push({ x: 5.05, z: -0.5, color: 'blue' });
+    for (var ti = 0; ti < towerList.length; ti++) {
+      var tw = towerList[ti];
+      towers.push({ x: tw.x, y: 0.75, z: tw.z, sx: 1, sy: 1, sz: 1 });
+      roofs.push({ x: tw.x, y: 1.86, z: tw.z, sx: 1, sy: 1, sz: 1 });
+      addBannerFlag(tw.x, 2.02, tw.z, tw.color, 0.55);
+      exp.towers++;
+    }
+
+    // --- D7+: 중앙 광장 ---
+    if (d >= 7) {
+      var plaza = new THREE.Mesh(S.plazaGeo, S.stoneLight);
+      plaza.position.set(0, 0.035, 1.2); plaza.receiveShadow = true; group.add(plaza);
+      exp.plazas = 1;
+    }
+
+    // --- D8+: 성벽 깃발 ---
+    var wallBannerDefs = [];
+    if (d >= 8) {
+      wallBannerDefs.push({ x: -3.55, z: 4.35, color: 'red', pole: 0.6 }, { x: 3.55, z: 4.35, color: 'blue', pole: 0.6 });
+    }
+
+    // --- D9+: 시장 천막 ---
+    if (d >= 9) {
+      var awnings = [{ x: 2.55, z: -0.2, ry: 0.5 }, { x: 4.05, z: 2.15, ry: 0.15 }];
+      for (var ai = 0; ai < awnings.length; ai++) {
+        var aw = awnings[ai];
+        var c2 = Math.cos(aw.ry), s2 = Math.sin(aw.ry);
+        for (var p = 0; p < 4; p++) {
+          var px = (p % 2 ? 0.4 : -0.4), pz = (p < 2 ? 0.25 : -0.25);
+          awningPosts.push({ x: aw.x + px * c2 + pz * s2, y: 0.35, z: aw.z - px * s2 + pz * c2, sx: 1, sy: 1, sz: 1 });
+        }
+        awningRoofs.push({ x: aw.x, y: 0.73, z: aw.z, sx: 1, sy: 1, sz: 1, ry: aw.ry, mat: ai === 0 ? S.clothRed : S.clothBlue });
+        exp.awnings++;
+      }
+    }
+
+    // --- D10: 왕실 기념비 + 큰 깃발 ---
+    if (d >= 10) {
+      var mx = 2.55, mz = 3.55;
+      monuments.push({ x: mx, y: 0.47, z: mz, sx: 1, sy: 1, sz: 1 });
+      monumentTops.push({ x: mx, y: 1.18, z: mz, sx: 1, sy: 1, sz: 1 });
+      exp.monuments = 1;
+      wallBannerDefs.push({ x: -1.15, z: -0.4, color: 'gold', pole: 1.05 }, { x: 1.15, z: -0.4, color: 'gold', pole: 1.05 });
+    }
+
+    // --- Instanced 메시 생성 (재질·지오메트리 공유) ---
+    addInstanced(group, S.pathGeo, S.stone, paths);
+    addInstanced(group, S.bedGeo, S.stoneDark, beds);
+    addInstanced(group, S.flowerGeo, S.flowerPink, flowersPink);
+    addInstanced(group, S.flowerGeo, S.flowerYellow, flowersYellow);
+    addInstanced(group, S.flowerGeo, S.flowerWhite, flowersWhite);
+    addInstanced(group, S.postGeo, S.lampBase, posts);
+    addInstanced(group, S.lampGeo, S.glow, lamps);
+    addInstanced(group, S.wallGeo, S.stoneDark, walls);
+    addInstanced(group, S.merlonGeo, S.stone, merlons);
+    addInstanced(group, S.towerGeo, S.stone, towers);
+    addInstanced(group, S.towerRoofGeo, S.roof, roofs);
+    addInstanced(group, S.awningPostGeo, S.wood, awningPosts);
+    var ar = awningRoofs.filter(function (r) { return r.mat === S.clothRed; });
+    var ab = awningRoofs.filter(function (r) { return r.mat === S.clothBlue; });
+    addInstanced(group, S.awningRoofGeo, S.clothRed, ar);
+    addInstanced(group, S.awningRoofGeo, S.clothBlue, ab);
+    addInstanced(group, S.monumentGeo, S.stoneDark, monuments);
+    addInstanced(group, S.monumentTopGeo, S.gold, monumentTops);
+
+    for (var bd = 0; bd < wallBannerDefs.length; bd++) {
+      var wb = wallBannerDefs[bd];
+      addBannerFlag(wb.x, 0, wb.z, wb.color, wb.pole);
+    }
+
+    exp.paths = paths.length;
+    exp.total = exp.paths + exp.flowerBeds + exp.lanterns + exp.wallSegments + exp.fountain + exp.towers + exp.plazas + exp.banners + exp.awnings + exp.monuments;
+    devExpansion = exp;
+    return exp;
+  }
+
   function updateVillageView() {
     if (!villageGroup) return;
     var d = currentVillageD();
@@ -1805,6 +3123,7 @@
     pennants = [];
     villageObstacles = [];
     villageBuiltKey = key;
+    devExpansion = null;
 
     function addStatic(file, x, z, s, ry) {
       if (!loadedModels[file]) return null;
@@ -1961,9 +3280,13 @@
       addSheep(-1.0, 2.6, 0.6, 0.4);
     }
 
+    // 0.2.4 발전도(D1→D10) 확장 요소 — 기존 장애물·양 목적지·주민 배치보다 먼저 건설
+    devExpansion = buildExpansion(d, villageGroup);
+
     // 장애물이 모두 정해진 뒤 양 목적지 설정
     for (var shI = 0; shI < sheepList.length; shI++) pickSheepTarget(sheepList[shI]);
     addVillagers();
+    applyQualityVisuals(quality.level);
   }
 
   // 매 프레임 호출 — 새 객체 할당 없이 마을 생명만 움직인다
@@ -2087,37 +3410,41 @@
       c.group.position.y = c.baseY + Math.sin(t * 0.32 + c.phase) * 0.16;
     }
 
-    // 5) 굴뚝 연기: 떠오르며 커지고 옅어진다
-    for (i = 0; i < smokeEmitters.length; i++) {
-      var em = smokeEmitters[i];
-      for (j = 0; j < em.puffs.length; j++) {
-        var pf = em.puffs[j];
-        pf.age += dt;
-        if (pf.age < 0) { if (pf.mesh.visible) pf.mesh.visible = false; continue; }
-        if (pf.age >= pf.life) {
-          pf.age -= pf.life;
-          if (pf.age < 0) { pf.mesh.visible = false; continue; }
+    // 5) 굴뚝 연기: 떠오르며 커지고 옅어진다 (FPS 가드 1단계에서 비활성)
+    if (smokeEnabled) {
+      for (i = 0; i < smokeEmitters.length; i++) {
+        var em = smokeEmitters[i];
+        for (j = 0; j < em.puffs.length; j++) {
+          var pf = em.puffs[j];
+          pf.age += dt;
+          if (pf.age < 0) { if (pf.mesh.visible) pf.mesh.visible = false; continue; }
+          if (pf.age >= pf.life) {
+            pf.age -= pf.life;
+            if (pf.age < 0) { pf.mesh.visible = false; continue; }
+          }
+          var f = pf.age / pf.life;
+          if (!pf.mesh.visible) pf.mesh.visible = true;
+          pf.mesh.position.set(
+            em.x + f * 0.28 + Math.sin(t * 1.6 + pf.phase) * 0.06,
+            em.y + f * pf.rise,
+            em.z - f * 0.05 + Math.cos(t * 1.3 + pf.phase) * 0.03
+          );
+          pf.mesh.scale.setScalar(0.06 + f * 0.24);
+          pf.mesh.rotation.y = t * 0.4 + pf.phase;
+          var op = f < 0.18 ? (f / 0.18) : (1 - (f - 0.18) / 0.82);
+          if (op < 0) op = 0;
+          pf.mat.opacity = op * op * 0.5;
         }
-        var f = pf.age / pf.life;
-        if (!pf.mesh.visible) pf.mesh.visible = true;
-        pf.mesh.position.set(
-          em.x + f * 0.28 + Math.sin(t * 1.6 + pf.phase) * 0.06,
-          em.y + f * pf.rise,
-          em.z - f * 0.05 + Math.cos(t * 1.3 + pf.phase) * 0.03
-        );
-        pf.mesh.scale.setScalar(0.06 + f * 0.24);
-        pf.mesh.rotation.y = t * 0.4 + pf.phase;
-        var op = f < 0.18 ? (f / 0.18) : (1 - (f - 0.18) / 0.82);
-        if (op < 0) op = 0;
-        pf.mat.opacity = op * op * 0.5;
       }
     }
 
-    // 6) 나무 흔들림 · 풍차 깃발
-    for (i = 0; i < swayTrees.length; i++) {
-      var tr = swayTrees[i];
-      tr.mesh.rotation.z = Math.sin(t * 0.75 + tr.phase) * 0.028;
-      tr.mesh.rotation.x = Math.cos(t * 0.58 + tr.phase * 1.3) * 0.017;
+    // 6) 나무 흔들림(FPS 가드 2단계에서 비활성) · 풍차 깃발
+    if (swayEnabled) {
+      for (i = 0; i < swayTrees.length; i++) {
+        var tr = swayTrees[i];
+        tr.mesh.rotation.z = Math.sin(t * 0.75 + tr.phase) * 0.028;
+        tr.mesh.rotation.x = Math.cos(t * 0.58 + tr.phase * 1.3) * 0.017;
+      }
     }
     for (i = 0; i < pennants.length; i++) {
       var pn = pennants[i];
@@ -2142,6 +3469,8 @@
       smoke: [],
       trees: [],
       pennants: [],
+      expansion: devExpansion ? JSON.parse(JSON.stringify(devExpansion)) : null,
+      lanternGlow: devShared ? +devShared.glow.emissiveIntensity.toFixed(3) : 0,
       drawCalls: renderer ? renderer.info.render.calls : 0,
       triangles: renderer ? renderer.info.render.triangles : 0
     };
@@ -2161,7 +3490,7 @@
       snap.king = { x: +kingMesh.position.x.toFixed(4), y: +kingMesh.position.y.toFixed(4), z: +kingMesh.position.z.toFixed(4), rotY: +kingMesh.rotation.y.toFixed(4), scaleY: +kingMesh.scale.y.toFixed(4) };
     }
     for (i = 0; i < clouds.length; i++) {
-      snap.clouds.push({ x: +clouds[i].group.position.x.toFixed(4), y: +clouds[i].group.position.y.toFixed(4), z: +clouds[i].group.position.z.toFixed(4) });
+      snap.clouds.push({ x: +clouds[i].group.position.x.toFixed(4), y: +clouds[i].group.position.y.toFixed(4), z: +clouds[i].group.position.z.toFixed(4), visible: !!clouds[i].group.visible });
     }
     for (i = 0; i < smokeEmitters.length; i++) {
       for (j = 0; j < smokeEmitters[i].puffs.length; j++) {
@@ -2179,14 +3508,17 @@
   }
 
   function bindInput() {
+    var tapState = { x: 0, y: 0, t: 0, moved: false };
     canvas.addEventListener('pointerdown', function (e) {
       dragging = true;
       lastX = e.clientX;
       lastY = e.clientY;
+      tapState.x = e.clientX; tapState.y = e.clientY; tapState.t = Date.now(); tapState.moved = false;
       canvas.setPointerCapture(e.pointerId);
     });
     canvas.addEventListener('pointermove', function (e) {
       if (!dragging) return;
+      if (Math.abs(e.clientX - tapState.x) > 6 || Math.abs(e.clientY - tapState.y) > 6) tapState.moved = true;
       yaw -= (e.clientX - lastX) * 0.008;
       pitch += (e.clientY - lastY) * 0.005;
       pitch = Math.max(0.08, Math.min(0.95, pitch));
@@ -2194,7 +3526,13 @@
       lastY = e.clientY;
       placeCamera();
     });
-    canvas.addEventListener('pointerup', function () { dragging = false; });
+    canvas.addEventListener('pointerup', function () {
+      dragging = false;
+      // 드래그가 아닌 짧은 탭이면 주민을 골라 대화를 연다 (0.2.4)
+      if (!tapState.moved && Date.now() - tapState.t < 450) {
+        handleCanvasTap(tapState.x, tapState.y);
+      }
+    });
     canvas.addEventListener('pointercancel', function () { dragging = false; });
 
     canvas.addEventListener('wheel', function (e) {
@@ -2231,35 +3569,29 @@
 
   function animate(timestamp) {
     requestAnimationFrame(animate);
-    var dt = (timestamp - lastTimestamp) * 0.001;
+    var rawMs = lastTimestamp > 0 ? (timestamp - lastTimestamp) : 0;
+    var dt = rawMs * 0.001;
     lastTimestamp = timestamp;
     if (!dt || dt > 0.2) dt = 0.016;
+    // FPS 자동 가드 — 실제 프레임 간격을 측정해 느리면 단계적으로 연출을 줄인다
+    if (rawMs > 0 && rawMs < 1000 && quality.autoSample) feedFrameMs(rawMs, 1);
 
     if (!dragging) yaw += 0.001;
     placeCamera();
 
-    // 시간 속도 진행 (일시정지 제외, 모달 떠 있으면 자동 일시정지)
-    var hasBlockingOverlay = activeOverlays.length > 0;
-    if (G && !G.isOver && speedMode > 0 && !hasBlockingOverlay) {
-      var dayDuration = speedMode === 1 ? 8.0 : 4.0;
-      speedTimer += dt;
-      if (speedTimer >= dayDuration) {
-        speedTimer = 0;
-        dailyTick(1);
-      }
-      // 밤낮 조명 보간
-      var dayRatio = (speedTimer / dayDuration);
-      var sunFactor = Math.sin(dayRatio * Math.PI);
-      scene.background.lerpColors(nightColor, dayColor, Math.max(0.15, sunFactor));
-      fog.color.copy(scene.background);
-      sunLight.color.lerpColors(sunNightColor, sunDayColor, sunFactor);
-      sunLight.intensity = 0.2 + sunFactor * 1.1;
-      hemiLight.intensity = 0.3 + sunFactor * 0.8;
-    }
+    // 0.2.4 — 날짜 자동 진행 없음. 시각적 낮/밤 순환만 ambientTime으로 천천히 돈다
+    var phase = (ambientTime % 180) / 180;
+    var sunFactor = 0.68 + 0.32 * (0.5 - 0.5 * Math.cos(phase * Math.PI * 2));
+    scene.background.lerpColors(nightColor, dayColor, 0.25 + 0.75 * sunFactor);
+    fog.color.copy(scene.background);
+    sunLight.color.lerpColors(sunNightColor, sunDayColor, sunFactor);
+    sunLight.intensity = 0.45 + sunFactor * 0.85;
+    hemiLight.intensity = 0.55 + sunFactor * 0.55;
+    if (devShared) devShared.glow.emissiveIntensity = 0.35 + (1 - sunFactor) * 2.2;
 
-    // 마을 생명(주민·양·왕·구름·연기·나무) — 정지·모달 중에도 천천히 살아 움직이고 ×2에서는 조금 빠르게
-    var lifeRate = speedMode === 2 ? 1.35 : (speedMode === 0 ? 0.55 : 1.0);
-    if (hasBlockingOverlay) lifeRate *= 0.65;
+    // 마을 생명(주민·양·왕·구름·연기·나무) — 모달 뒤에서도 천천히 계속 움직인다
+    var hasBlockingOverlay = activeOverlays.length > 0;
+    var lifeRate = hasBlockingOverlay ? 0.65 : 1.0;
     ambientTime += dt * lifeRate;
     updateVillageLife(dt * lifeRate, ambientTime);
 
@@ -2273,6 +3605,8 @@
 
   // WebView 인터페이스 계약
   window.tinykingBack = function () {
+    if (activeCutscene) { endCutscene(true); return true; }
+    if (activeDialogue) { closeVillagerDialogue(); return true; }
     if (activeOverlays.length > 0) {
       var topId = activeOverlays[activeOverlays.length - 1];
       // 시작 모달과 필수 이벤트 모달은 뒤로가기로 닫지 않음
@@ -2289,17 +3623,58 @@
 
   // 디버깅 훅 (window.__tinyking)
   window.__tinyking = {
-    version: '0.2.3',
+    version: GAME_VERSION,
     state: function () {
       if (G) normalizeMetrics(G);
       return JSON.parse(JSON.stringify(G));
     },
-    tick: function (days) {
-      dailyTick(days || 1);
+    tick: function (days, silent) {
+      dailyTick(days || 1, { silent: !!silent });
       return JSON.parse(JSON.stringify(G));
     },
     save: function () { saveGame(); },
     village: villageSnapshot,
+    neighbors: function () { return G ? JSON.parse(JSON.stringify(G.neighbors)) : []; },
+    envoyOpinion: function (neighborId, kind) {
+      if (!G) return null;
+      for (var i = 0; i < G.neighbors.length; i++) {
+        if (G.neighbors[i].id === neighborId) return envoyOpinion(G, G.neighbors[i], kind || 'alliance');
+      }
+      return null;
+    },
+    quality: {
+      state: qualitySnapshot,
+      feed: function (ms, count) { feedFrameMs(ms, count); return qualitySnapshot(); },
+      setLevel: function (level) { setQualityLevel(level, 'manual'); return qualitySnapshot(); },
+      reset: function () {
+        quality.slowWindows = 0; quality.windows = 0; quality.winMs = 0; quality.winFrames = 0;
+        quality.avgFrameMs = 0; quality.warmup = 18; quality.level = 0; quality.history = [];
+        applyQualityVisuals(0);
+        return qualitySnapshot();
+      }
+    },
+    cutscene: function () {
+      return {
+        active: !!activeCutscene,
+        title: activeCutscene ? activeCutscene.cs.title : null,
+        kind: activeCutscene ? activeCutscene.cs.type : null,
+        reducedMotion: reducedMotion,
+        last: lastCutscene,
+        shakeHzCap: 3
+      };
+    },
+    skipCutscene: function () { if (activeCutscene) endCutscene(true); },
+    dialogue: function () {
+      if (!activeDialogue || !activeDialogue.current) return { open: false };
+      return {
+        open: true, index: activeDialogue.index, speaker: activeDialogue.current.speaker,
+        text: activeDialogue.current.text,
+        choices: activeDialogue.current.choices.map(function (c) { return c.label; })
+      };
+    },
+    villagerScreen: villagerScreenPos,
+    pendingSummary: function () { return G && G.pendingSummary ? JSON.parse(JSON.stringify(G.pendingSummary)) : null; },
+    goals: function () { return G && G.goals ? JSON.parse(JSON.stringify(G.goals)) : null; },
     reset: function () {
       localStorage.removeItem(SAVE_KEY);
       localStorage.removeItem(SAVE_BAK);
@@ -2308,6 +3683,9 @@
     }
   };
 
+  if (/[?&]fpsguard=0/.test(location.search)) quality.autoSample = false;
+  loadPrefs();
+  applyMotionPreference();
   init3D();
   bindUI();
   animate(0);
